@@ -48,7 +48,7 @@ internal static class PinnedValue
 
     /// <summary>
     /// A property under another name. EF Core names a parameter after the member it comes from, so
-    /// this keeps the SQL the same as without pinning.
+    /// this usually keeps the parameter name that EF Core would give it.
     /// </summary>
     private sealed class NamedProperty(PropertyInfo property, string name) : PropertyInfo
     {

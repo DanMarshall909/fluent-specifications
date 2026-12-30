@@ -305,19 +305,35 @@ With the guard, a rule can use whatever EF Core can translate:
 | A helper that returns a list, a query, or a predicate expression | Accepted |
 | Your own query extension method, such as `context.Orders.Active()` | Accepted |
 | A method mapped with `HasDbFunction` | Accepted |
-| Anything that brings `IgnoreQueryFilters` into the query | Refused |
+| Anything that brings `IgnoreQueryFilters` into the repository's query (for separate subqueries, see [what the guard does not cover](#what-the-guard-does-not-cover)) | Refused |
 | `IgnoreQueryFilters` written in the rule, or in a query that it captures in a variable, even if only a helper uses it | Refused |
 
 The repository reads a captured variable or property that could hold a query, such as an
 `IQueryable<T>`, a predicate, or a list, once per rule in each operation. It gives EF Core
 that value for the check, the count, and the rows, so a change in between has no effect. A
 property that throws is reported with the rule and the member. Captured lists and values
-are still sent as parameters, with the same SQL as in plain EF Core.
+are still sent as parameters, never as literals in the SQL, and the query returns the same
+rows as in plain EF Core. Parameter names and the number of parameters can differ. Known
+differences:
+
+- An array element that could hold a query, as in `buckets[1].Contains(a.Id)` or
+  `a.Id.Equals(objs[0])`, is named `@Value` where plain EF Core uses `@p`.
+- A captured conditional, as in `(flag ? listA : listB).Contains(a.Id)`, gets different
+  parameter names.
+- One list instance that two composed rules capture becomes one parameter, where plain
+  EF Core sends two.
+- One computed property that two rules use becomes two parameters, where plain EF Core
+  sends one.
+- An explicit cast on a `static readonly` collection, as in
+  `((IEnumerable<int>)Ids).Contains(a.Id)`, is sent as parameters, where plain EF Core
+  inlines constants.
 
 EF Core evaluates helpers and other properties while it prepares a query. The adapter
 prepares each query once before running it, so that code runs at least twice, and a
 helper that queries the database does so each time. Call an expensive helper before
-defining the rule and capture the result.
+defining the rule and capture the result. An uncorrelated scalar subquery written in plain
+LINQ, such as `db.Invoices.Any()` combined with a condition on the row, also runs at least
+twice: once in the preflight and again in execution.
 
 ### What the guard does not cover
 
@@ -330,6 +346,13 @@ filter from the query that the repository runs. It is not a sandbox:
   tenant.
 - Raw SQL inside a subquery, such as `Database.SqlQueryRaw`, can read hidden rows to
   decide which visible rows match.
+- A subquery that does not reference the row is run by EF Core as its own command, which
+  the guard does not check. For example, a rule can ask whether any account matches a
+  predicate that a helper returns. If that predicate calls `IgnoreQueryFilters`, the
+  separate command can read hidden rows to decide whether visible rows match. The same
+  applies inside an `Include` filter, or when the helper returns the query. No filtered-out
+  row is returned, and the repository's own query keeps its filter.
+  [Inspection only](#running-without-the-guard) refuses these rules.
 - If one of your filter definitions itself calls `IgnoreQueryFilters`, EF Core also
   drops the filters from the parts of the query that follow it.
 - Other EF Core query interceptors and replaced services can rewrite a query after the
@@ -342,7 +365,10 @@ Do not build rules from untrusted input.
 
 ### Running without the guard
 
-EF Core does not allow query interceptors together with `UseInternalServiceProvider`.
+With `UseInternalServiceProvider`, EF Core requires interceptors to be registered as
+`ISingletonInterceptor` services in that provider. The guard cannot be registered that way:
+its interceptor is internal, and the repository detects the guard only through the
+interceptor list of the context options. Such applications must opt out.
 If you cannot register the guard, you can accept a weaker check explicitly:
 
 ```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.QueryFilterGuardRegistrationTests.The_opt_out_runs_with_inspection_only"
