@@ -65,6 +65,34 @@ test('the version gate supports coordinated first releases and rejects mutable r
   );
 });
 
+test('the resume flag accepts a published candidate only while it is the newest release', () => {
+  const resume = '--resume-partial-release';
+  const published = runGate('2.0.0', ['1.1.0', '2.0.0'], [resume]);
+  const overtaken = runGate('2.0.0', ['2.0.0', '2.0.1'], [resume]);
+
+  assert.equal(published.status, 0, `${published.stdout}${published.stderr}`);
+  assert.match(published.stdout, /2\.0\.0 is already published/);
+  assert.equal(overtaken.status, 1);
+  assert.match(overtaken.stderr, /2\.0\.1 is newer/);
+});
+
+test('the resume flag changes nothing for a version that is not yet published', () => {
+  for (const { published, candidate } of [
+    { published: ['1.0.0'], candidate: '1.0.2' },
+    { published: ['2.1.0'], candidate: '2.0.0' },
+    { published: [], candidate: '2.0.0' },
+    { published: ['1.0.0'], candidate: '2.0.0' },
+  ]) {
+    const plain = runGate(candidate, published);
+    const resumed = runGate(candidate, published, ['--resume-partial-release']);
+
+    assert.deepEqual(
+      [resumed.status, resumed.stdout, resumed.stderr],
+      [plain.status, plain.stdout, plain.stderr],
+    );
+  }
+});
+
 test('the version gate rejects duplicates, gaps, and non-release versions', () => {
   for (const example of [
     { published: ['1.0.0'], candidate: '1.0.0' },
@@ -123,6 +151,15 @@ test('NuGet publication reads, verifies, and packs one coordinated suite before 
   assert.match(workflow, /Assert-NextPackageVersion\.sh/);
   assert.match(workflow, /release_version:/);
   assert.match(workflow, /Pack-PackageSuite\.sh/);
+  assert.equal(
+    [...workflow.matchAll(/Assert-NextPackageVersion\.sh .*--resume-partial-release/g)].length,
+    4,
+    'every gate call must let a partially published release resume',
+  );
+  assert.ok(
+    authenticationStep < workflow.indexOf('Publish-PackageSuite.sh'),
+    'publication must use the credential from the authentication step',
+  );
   assert.doesNotMatch(workflow, /\n\s+push:/);
   assert.doesNotMatch(workflow, /VERSION_PREFIX|BASE_COMMIT_COUNT|git rev-list/);
 });

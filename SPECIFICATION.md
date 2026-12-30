@@ -1147,7 +1147,9 @@ the repository contract and `Core`.
 The public package IDs mirror those project boundaries under the
 `DanMarshall.FluentSpecifications` prefix. Packable projects MUST share one
 coordinated release version, and packaging MUST fail if their effective
-`PackageVersion` values diverge. The starter package MUST NOT gain repository,
+`PackageVersion` values diverge. A partly published version MUST be completable
+by publishing only its missing packages, and MUST NOT be completed if a published
+package differs from the build in identity, dependencies, or file list. The starter package MUST NOT gain repository,
 expression, or EF Core dependencies. The EF Core package MUST express those
 extensions and `Microsoft.EntityFrameworkCore.Relational` as package
 dependencies rather than bundling their assemblies.

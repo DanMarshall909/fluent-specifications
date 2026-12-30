@@ -259,8 +259,9 @@ test('NuGet publication uses the manually selected project version and trusted p
   assert.doesNotMatch(workflow, /VERSION_PREFIX|BASE_COMMIT_COUNT|git rev-list/);
   assert.doesNotMatch(workflow, /-p:PackageVersion=/);
   assert.match(workflow, /https:\/\/api\.nuget\.org\/v3\/index\.json/);
+  assert.match(workflow, /Publish-PackageSuite\.sh/);
   assert.equal(
-    [...workflow.matchAll(/dotnet nuget push/g)].length,
+    [...`${workflow}${read('eng/Publish-PackageSuite.sh')}`.matchAll(/dotnet nuget push/g)].length,
     1,
     'pushing the nupkg already uploads its matching snupkg',
   );
@@ -315,7 +316,11 @@ test('NuGet publication treats workflow input as data and fails closed on duplic
   assert.match(workflow, /"\$RELEASE_VERSION"/);
   assert.doesNotMatch(workflow, /run:\s*\|[\s\S]*?\$\{\{ inputs\.release_version \}\}/);
   assert.doesNotMatch(workflow, /-AllowAlreadyPublished/);
-  assert.doesNotMatch(workflow, /--skip-duplicate/);
+  assert.doesNotMatch(
+    `${workflow}${read('eng/Publish-PackageSuite.sh')}`,
+    /--skip-duplicate/,
+    'a duplicate must be classified and reported, not silently turned into success',
+  );
 });
 
 test('all package-producing workflows read one version and pack the coordinated suite', () => {

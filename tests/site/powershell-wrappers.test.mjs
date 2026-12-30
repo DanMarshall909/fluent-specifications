@@ -30,6 +30,21 @@ const wrappers = [
     expected: ['--configuration', 'De bug', '--output-path', 'out dir/"quoted"', '--no-restore'],
   },
   {
+    wrapper: 'eng/Publish-PackageSuite.ps1',
+    parameters: [
+      '-Version', '2.0.0',
+      '-PackagesPath', 'out dir/"quoted"',
+      '-Source', 'http://example.invalid/index.json',
+      '-PackageBaseUri', 'http://example.invalid/a b',
+    ],
+    expected: [
+      '--version', '2.0.0',
+      '--packages-path', 'out dir/"quoted"',
+      '--source', 'http://example.invalid/index.json',
+      '--package-base-uri', 'http://example.invalid/a b',
+    ],
+  },
+  {
     wrapper: 'eng/Assert-NextPackageVersion.ps1',
     parameters: [
       '-PackageId', 'My "quoted" package',
@@ -37,6 +52,7 @@ const wrappers = [
       '-FirstStableVersion', '1.0.0',
       '-PublishedVersionsJson', '["1.0.0", "1.1.0"]',
       '-PackageIndexUri', 'http://example.invalid/a b.json',
+      '-ResumePartialRelease',
     ],
     expected: [
       '--package-id', 'My "quoted" package',
@@ -44,6 +60,7 @@ const wrappers = [
       '--first-stable-version', '1.0.0',
       '--published-versions-json-env', publishedVersionsVariable,
       '--package-index-uri', 'http://example.invalid/a b.json',
+      '--resume-partial-release',
     ],
     publishedVersions: '["1.0.0", "1.1.0"]',
   },

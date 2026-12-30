@@ -95,11 +95,21 @@ a new extension may begin at the current suite version.
 
 Publication is an explicitly dispatched GitHub Actions workflow whose requested
 version must match the projects. Before requesting a credential, it compares
-every package ID with NuGet.org and fails if any selected version is already
-published.
+every package ID with NuGet.org. A version is accepted if it is the next release,
+or if it is already the newest release of that ID, which lets a partly published
+suite resume.
 
-The version gate and pack steps are bash scripts, `Assert-NextPackageVersion.sh`
-and `Pack-PackageSuite.sh` in `eng/`, with PowerShell wrappers of the same
+Running the workflow again for the same version pushes only the missing packages.
+For each package already listed, it first compares the ID, version, dependency
+groups, and file list with the new build, and pushes nothing if they differ.
+Compiled code and symbol packages are not compared or pushed again, so resume
+from the source of the published packages. A package that NuGet.org refuses as a
+duplicate before listing it counts as already published. One refused package does
+not stop the others, and the run ends with a summary of all four.
+
+The version gate, pack, and publish steps are bash scripts,
+`Assert-NextPackageVersion.sh`, `Pack-PackageSuite.sh`, and
+`Publish-PackageSuite.sh` in `eng/`, with PowerShell wrappers of the same
 names. The wrappers return the exit code of the bash script instead of throwing,
 so check `$LASTEXITCODE` after calling one.
 
