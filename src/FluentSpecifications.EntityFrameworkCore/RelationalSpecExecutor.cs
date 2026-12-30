@@ -112,6 +112,7 @@ public sealed class RelationalSpecExecutor<T>
     private IQueryable<T> PrepareSearch(Search<T> search, bool includePaging)
     {
         var filtered = Filter(search.Specification);
+        RefuseQueryFilterBypass(search.Ordering);
         var ordered = ApplyOrdering(filtered, search.Ordering);
         var shaped = includePaging && search.Paging is not null
             ? ordered.Skip(search.Paging.Offset).Take(search.Paging.Size)
@@ -133,10 +134,30 @@ public sealed class RelationalSpecExecutor<T>
             return Preparation<IQueryable<T>>.Failed(
             [
                 new TranslationError(
-                    "ef-core-search-translation-failed",
+                    EntityFrameworkTranslationErrorCodes.SearchTranslationFailed,
                     "EF Core could not translate the complete search.",
                     "$")
             ]).GetPlanOrThrow();
+        }
+    }
+
+    private static void RefuseQueryFilterBypass(IReadOnlyList<SearchSort<T>> ordering)
+    {
+        var errors = new List<TranslationError>();
+        for (var index = 0; index < ordering.Count; index++)
+        {
+            if (QueryFilterBypassDetector.IgnoresQueryFilters(ordering[index].Field.Selector))
+            {
+                errors.Add(new TranslationError(
+                    EntityFrameworkTranslationErrorCodes.QueryFilterBypass,
+                    $"Sort field '{ordering[index].Field.Name}' calls IgnoreQueryFilters, which would remove global query filters from the whole query.",
+                    $"$.sort[{index}]"));
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            Preparation<IQueryable<T>>.Failed(errors).GetPlanOrThrow();
         }
     }
 
@@ -189,7 +210,7 @@ public sealed class RelationalSpecExecutor<T>
             catch (Exception exception) when (IsTranslationException(exception))
             {
                 errors.Add(new TranslationError(
-                    "ef-core-sort-translation-failed",
+                    EntityFrameworkTranslationErrorCodes.SortTranslationFailed,
                     $"EF Core could not translate sort field '{ordering[index].Field.Name}'.",
                     $"$.sort[{index}]"));
             }
