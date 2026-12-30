@@ -994,9 +994,10 @@ operation, and MUST replace it, in preflight and in execution, with the value th
 read: a query or expression with the expression that was inspected, and a collection
 that holds them with a copy. In particular:
 
-- a pinned value that is not a query or expression MUST remain a query parameter under
-  the name that EF Core would give it, and MUST NOT become a SQL literal or add an entry
-  to the query cache;
+- a pinned value that is not a query or expression MUST remain a query parameter, and
+  MUST NOT become a SQL literal or add an entry to the query cache. The query MUST return
+  the same rows as in plain EF Core, although parameter names and the number of
+  parameters MAY differ;
 - a capture whose type cannot hold a query, such as a number, a string, or a date, MUST
   be left to EF Core; and
 - a property that throws MUST NOT be read again or treated as null. If EF Core uses its
@@ -1019,7 +1020,10 @@ commands and data of code that a rule runs, including code that changes a value 
 filter reads; raw SQL in a subquery; a filter definition that itself calls
 `IgnoreQueryFilters`, which EF Core applies to the parts of a query after it; other EF
 Core interceptors or replaced services that rewrite queries; and a query that an
-application builds from a prepared plan.
+application builds from a prepared plan. With the guard registered, an
+`IgnoreQueryFilters` call that a helper brings into a subquery that does not reference
+the row is also outside the guarantee: EF Core runs that subquery as a separate,
+unmarked command, which can read hidden rows.
 
 ### 15.2 Semantics
 
