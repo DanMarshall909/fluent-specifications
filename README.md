@@ -238,10 +238,13 @@ NuGet publication is a manual workflow with an explicit requested version. The
 publisher checks every package ID against NuGet.org before packing or requesting
 credentials. Existing package lines accept only the immediate next patch,
 minor, or major SemVer transition; a new extension may begin at the current
-coordinated suite version. Each workflow run fails closed if any selected
-package version is already published. Recovering an interrupted multi-package
-release requires separately reviewed, immutable artifacts rather than rebuilding
-packages under an existing version.
+coordinated suite version.
+
+If a run publishes only part of the suite, fix the cause and run the workflow
+again for the same version. It pushes the packages that are missing and skips
+those already published, after checking that the ID, version, dependencies, and
+file list of each listed package match the new build. It does not compare the
+compiled code, so run it from the source that the published packages came from.
 The checked-in [SPECIFICATION.md](SPECIFICATION.md), isolated package-consumer
 tests, and executable conformance suites define the contract.
 

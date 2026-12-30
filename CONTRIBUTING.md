@@ -30,7 +30,7 @@ skipped.
 ## Scripts
 
 Script logic lives in bash: `eng/Assert-NextPackageVersion.sh`,
-`eng/Pack-PackageSuite.sh`, and `publish.sh`. Each has a PowerShell wrapper with
+`eng/Pack-PackageSuite.sh`, `eng/Publish-PackageSuite.sh`, and `publish.sh`. Each has a PowerShell wrapper with
 the same name that maps its parameters and forwards to bash through
 `eng/Invoke-BashScript.ps1`. Change behaviour in the `.sh` file only.
 
@@ -41,8 +41,17 @@ incorrect usage where they check it, and another non-zero code for other failure
 
 The scripts target bash 3.2 (the version macOS ships) and also run under Git Bash
 on Windows. They need the .NET SDK, Node.js, git, and curl, depending on the
-script. Workflows and tests call the bash scripts directly. PowerShell is needed
+script; publishing also needs unzip. Workflows and tests call the bash scripts directly. PowerShell is needed
 only to run the wrappers, and their tests are reported as skipped when `pwsh` is
 not on `PATH`.
+
+## Publishing packages
+
+The `publish-nuget` workflow releases the suite. If it stops part way, correct the
+cause and run it again for the same version: `Publish-PackageSuite.sh` pushes only
+the missing packages. A 403 usually means that the nuget.org trusted-publishing
+policy does not cover the package ID. If the run reports that a package was pushed
+without its symbol package, push that `.snupkg` by hand, because a later run skips
+the package.
 
 `publish.sh` commits, pushes `main`, and force-pushes `gh-pages`.

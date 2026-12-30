@@ -15,7 +15,9 @@ param(
     [string] $PublishedVersionsJson,
 
     [ValidateNotNullOrEmpty()]
-    [string] $PackageIndexUri
+    [string] $PackageIndexUri,
+
+    [switch] $ResumePartialRelease
 )
 
 $arguments = @('--package-id', $PackageId, '--candidate-version', $CandidateVersion)
@@ -28,6 +30,9 @@ if ($PSBoundParameters.ContainsKey('PublishedVersionsJson')) {
 }
 if ($PSBoundParameters.ContainsKey('PackageIndexUri')) {
     $arguments += '--package-index-uri', $PackageIndexUri
+}
+if ($ResumePartialRelease) {
+    $arguments += '--resume-partial-release'
 }
 
 # The environment belongs to the whole PowerShell session, so put it back afterwards.

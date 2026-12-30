@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Fails unless a candidate version is the next release of a published NuGet package.
+# With --resume-partial-release, the newest published version also passes.
 # Requires bash 3.2 or later, node, and curl when reading the live package index.
 set -euo pipefail
 
@@ -8,7 +9,7 @@ usage() {
 Usage: Assert-NextPackageVersion.sh --package-id ID --candidate-version VERSION
          [--first-stable-version VERSION]
          [--published-versions-json JSON | --published-versions-json-env NAME]
-         [--package-index-uri URI]
+         [--package-index-uri URI] [--resume-partial-release]
 USAGE
 }
 
@@ -29,6 +30,7 @@ first_stable_version='1.0.0'
 published_versions_json=''
 has_published_versions_json=0
 package_index_uri=''
+resume_partial_release=0
 
 while [[ $# -gt 0 ]]; do
     option="$1"
@@ -36,6 +38,11 @@ while [[ $# -gt 0 ]]; do
         -h | --help)
             usage
             exit 0
+            ;;
+        --resume-partial-release)
+            resume_partial_release=1
+            shift
+            continue
             ;;
         --package-id | --candidate-version | --first-stable-version | \
             --published-versions-json | --published-versions-json-env | --package-index-uri)
@@ -124,10 +131,10 @@ latest=''
 latest_major=0
 latest_minor=0
 latest_patch=0
+already_published=0
 
 while IFS= read -r published; do
-    [[ "$published" != "$candidate_version" ]] ||
-        fail "$package_id $candidate_version has already been published."
+    [[ "$published" != "$candidate_version" ]] || already_published=1
 
     [[ "$published" =~ $stable_version ]] || continue
     major="${BASH_REMATCH[1]}"
@@ -144,6 +151,15 @@ while IFS= read -r published; do
         latest_patch="$patch"
     fi
 done <<<"$published_versions"
+
+if [[ "$already_published" -eq 1 ]]; then
+    [[ "$resume_partial_release" -eq 1 ]] ||
+        fail "$package_id $candidate_version has already been published."
+    [[ "$latest" == "$candidate_version" ]] ||
+        fail "$package_id $candidate_version has already been published and $latest is newer, so there is no partial release to resume."
+    printf '%s\n' "$package_id $candidate_version is already published as the newest release."
+    exit 0
+fi
 
 if [[ -z "$latest" ]]; then
     [[ "$candidate_version" == "$first_stable_version" ]] ||

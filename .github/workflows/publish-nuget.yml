@@ -57,10 +57,10 @@ jobs:
         shell: bash
         run: |
           version='${{ steps.package-version.outputs.version }}'
-          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications' --candidate-version "$version"
-          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.Repositories' --candidate-version "$version" --first-stable-version "$version"
-          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.Expressions' --candidate-version "$version" --first-stable-version "$version"
-          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.EntityFrameworkCore' --candidate-version "$version" --first-stable-version "$version"
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications' --candidate-version "$version" --resume-partial-release
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.Repositories' --candidate-version "$version" --first-stable-version "$version" --resume-partial-release
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.Expressions' --candidate-version "$version" --first-stable-version "$version" --resume-partial-release
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.EntityFrameworkCore' --candidate-version "$version" --first-stable-version "$version" --resume-partial-release
 
       - name: Pack package suite ${{ steps.package-version.outputs.version }}
         shell: bash
@@ -74,13 +74,10 @@ jobs:
 
       - name: Publish package suite ${{ steps.package-version.outputs.version }} to NuGet.org
         shell: bash
-        run: |
-          version='${{ steps.package-version.outputs.version }}'
-          for package_id in \
-            DanMarshall.FluentSpecifications \
-            DanMarshall.FluentSpecifications.Repositories \
-            DanMarshall.FluentSpecifications.Expressions \
-            DanMarshall.FluentSpecifications.EntityFrameworkCore
-          do
-            dotnet nuget push "artifacts/packages/${package_id}.${version}.nupkg" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
-          done
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: >-
+          ./eng/Publish-PackageSuite.sh
+          --version '${{ steps.package-version.outputs.version }}'
+          --packages-path artifacts/packages
+          --source https://api.nuget.org/v3/index.json
