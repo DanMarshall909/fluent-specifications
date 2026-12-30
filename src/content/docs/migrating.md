@@ -23,7 +23,8 @@ all four packages together.
 | `EvaluationError.Exception` is nullable and `null` after deserialization | Handle the missing exception, or use the two text members |
 | `CheckOutcome`, `DiagnosticMode`, `RuleFailureKind`, and `SearchSortDirection` serialize as names | Update readers that expect numbers; .NET readers still accept numbers |
 | `EvaluationError.ToString()`, equality, and hash code omit the exception | Compare or log `Exception` explicitly where you need it |
-| The EF adapter refuses rules and sorts that call `IgnoreQueryFilters` | Move that query into infrastructure |
+| The EF adapter refuses rules and sorts that call `IgnoreQueryFilters` with `ef-core-query-filter-bypass-refused` | Move that query into infrastructure |
+| The EF adapter refuses rules and sorts that get a query or sequence from a method or delegate with `ef-core-uninspectable-query-source-refused` | Call it first and capture the result. See [the EF Core guide](/docs/ef-core/#get-queries-and-sequences-before-defining-the-rule) |
 | Unmapped entities and untranslatable global filters report `ef-core-entity-set-unqueryable` | Update code that matches error codes |
 | `SpecificationTranslationException` has an inner exception | Check that logging it is acceptable |
 

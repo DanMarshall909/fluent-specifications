@@ -129,9 +129,13 @@ implement the same contract without referencing EF.
 The EF implementation preflights translation and materializes `List`, `Page`,
 `Any`, or `Count` operations. Unsupported filters or sorts produce structured
 translation errors before a `SELECT`; they never trigger implicit client-side
-filtering. A rule or sort that calls `IgnoreQueryFilters` is refused, so a rule
-cannot switch off tenant isolation. Its public API does not accept or return
-`IQueryable`.
+filtering. A rule or sort is refused before any command if it calls
+`IgnoreQueryFilters`, reaches such a call through a captured value, or gets a
+query or sequence from a method or delegate that cannot be checked. This guards
+global query filters such as tenant isolation against that call. It does not
+sandbox rules: they run your code, and
+[some cases are not covered](https://fluent-specifications.danmarshall.dev/docs/ef-core/#what-this-does-not-cover).
+The public API does not accept or return `IQueryable`.
 
 The repository package also ships `InMemoryReadRepository<T>` for fast tests
 and small data sets. It is not database-equivalent: it applies no query filters

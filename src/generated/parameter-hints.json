@@ -133,6 +133,10 @@
     {
       "offset": 321,
       "name": "candidate"
+    },
+    {
+      "offset": 448,
+      "name": "ids"
     }
   ],
   "M:FluentSpecifications.Core.Tests.FactoryAndAggregateTests.Empty_aggregates_follow_boolean_identity_laws": [
@@ -298,6 +302,28 @@
       "name": "search"
     }
   ],
+  "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_gets_a_query_from_a_call_is_refused_without_running_it(System.String)": [
+    {
+      "offset": 354,
+      "name": "id"
+    },
+    {
+      "offset": 368,
+      "name": "name"
+    },
+    {
+      "offset": 378,
+      "name": "predicate"
+    },
+    {
+      "offset": 399,
+      "name": "context"
+    },
+    {
+      "offset": 573,
+      "name": "specification"
+    }
+  ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_ignores_query_filters_is_refused_before_any_command(System.String)": [
     {
       "offset": 315,
@@ -340,6 +366,10 @@
     {
       "offset": 478,
       "name": "predicate"
+    },
+    {
+      "offset": 829,
+      "name": "ids"
     }
   ],
   "M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.WorthAtLeast(System.Int32)": [
