@@ -111,6 +111,33 @@ public sealed class CheckResultSerializationTests
         Assert.Throws<NotSupportedException>(() => failures.Clear());
     }
 
+    [Fact]
+    public void A_long_chain_of_alternatives_is_one_group_and_round_trips()
+    {
+        const int alternatives = 100;
+        var rule = Spec.AnyOf(Enumerable.Range(0, alternatives).Select(index =>
+            Spec.Define<Order>($"order.option-{index}", "Option", order => order.Paid)));
+
+        var restored = RoundTrip(rule.Check(new Order()));
+
+        var group = Assert.Single(restored.Failures);
+        Assert.Equal(RuleFailureKind.Alternatives, group.Kind);
+        Assert.Equal(alternatives, group.Causes.Count);
+        Assert.Equal("order.option-99", group.Causes[^1].RuleId);
+    }
+
+    [Fact]
+    public void Grouping_inside_an_alternative_is_kept()
+    {
+        var both = Spec.AllOf([Archived.Or(Paid), Paid]).Or(Archived.Named("order.kept", "Kept"));
+
+        var group = Assert.Single(both.Check(new Order()).Failures);
+
+        Assert.Equal(
+            [Spec.AlternativesRuleId, "order.paid", "order.kept"],
+            group.Causes.Select(cause => cause.RuleId));
+    }
+
     private static CheckResult RoundTrip(CheckResult result) =>
         JsonSerializer.Deserialize<CheckResult>(JsonSerializer.Serialize(result))!;
 
