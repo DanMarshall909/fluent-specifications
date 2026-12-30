@@ -76,4 +76,4 @@ public void The_original_exception_stays_available_in_process_and_out_of_the_tex
 
 Contributors: the release scripts are now bash, and the `.ps1` files forward to
 them. The parameters are unchanged. The wrappers need bash, which Git for
-Windows provides.
+Windows provides. They report failure through `$LASTEXITCODE` instead of throwing.

@@ -155,6 +155,36 @@ test('the version-gate wrapper reaches the real bash gate', whenPwsh, () => {
   assert.match(rejected.stderr, /My "quoted" package 1\.2\.0 has already been published\./);
 });
 
+test('the version-gate wrapper leaves the environment of its caller unchanged', whenPwsh, () => {
+  withStub('eng/Assert-NextPackageVersion.ps1', (path) => {
+    for (const previous of [undefined, 'set by the caller']) {
+      for (const exitCode of [0, 7]) {
+        const env = { ...process.env, STUB_EXIT_CODE: String(exitCode) };
+        delete env[publishedVersionsVariable];
+        if (previous !== undefined) env[publishedVersionsVariable] = previous;
+        const command = [
+          `& '${path}' -PackageId p -CandidateVersion 2.0.0 -PublishedVersionsJson '["1.0.0"]' 2>$null`,
+          `"exit:$LASTEXITCODE"`,
+          `"exists:$(Test-Path Env:${publishedVersionsVariable})"`,
+          `"after:$env:${publishedVersionsVariable}"`,
+        ].join('; ');
+
+        const result = spawnSync('pwsh', ['-NoProfile', '-Command', command], {
+          cwd: root,
+          encoding: 'utf8',
+          env,
+        });
+        const lines = result.stdout.split(/\r?\n/);
+
+        assert.ok(lines.includes('env:["1.0.0"]'), `bash must receive the versions:\n${result.stdout}`);
+        assert.ok(lines.includes(`exit:${exitCode}`), result.stdout);
+        assert.ok(lines.includes(`exists:${previous === undefined ? 'False' : 'True'}`), result.stdout);
+        assert.ok(lines.includes(`after:${previous ?? ''}`), result.stdout);
+      }
+    }
+  });
+});
+
 test('a wrapper fails with an actionable message when bash is missing', whenPwsh, () => {
   const emptyPath = mkdtempSync(join(tmpdir(), 'fspec-no-bash-'));
   try {
