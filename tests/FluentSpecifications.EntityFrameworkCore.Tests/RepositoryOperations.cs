@@ -4,8 +4,10 @@ using static FluentSpecifications.EntityFrameworkCore.Tests.TenantDatabase;
 namespace FluentSpecifications.EntityFrameworkCore.Tests;
 
 /// <summary>What one operation did: it was refused with a code, or it reached these accounts.</summary>
-internal sealed record OperationResult(string Operation, string? Code, int[] AccountIds, int Commands)
+internal sealed record OperationResult(string Operation, string? Code, int[] AccountIds, string[] Sql)
 {
+    public int Commands => Sql.Length;
+
     public bool IsRefused => Code is not null;
 }
 
@@ -78,7 +80,7 @@ internal static class RepositoryOperations
                 code = refused.Errors[0].Code;
             }
 
-            results.Add(new OperationResult(name, code, ids, database.Commands.Executed.Count));
+            results.Add(new OperationResult(name, code, ids, [.. database.Commands.Executed]));
         }
 
         return results;

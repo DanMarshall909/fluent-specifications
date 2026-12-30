@@ -22,10 +22,11 @@ namespace FluentSpecifications.EntityFrameworkCore;
 /// searched as well. Methods and delegates in the expression are never run: running them could
 /// execute commands, and they could answer differently when EF Core runs them again. Their
 /// results are therefore refused wherever EF Core could use them as a query.
+///
+/// EF Core would also read captured values again. <see cref="CapturedValuePinner"/> prevents that by
+/// putting the inspected values into the expression.
 /// </remarks>
-/// <param name="context">The context that will run the query.</param>
-/// <param name="readsProperties">Whether to run the getters of captured properties.</param>
-internal sealed class QuerySourceInspector(DbContext context, bool readsProperties) : ExpressionVisitor
+internal sealed class QuerySourceInspector : ExpressionVisitor
 {
     // Captured data is normally flat. Beyond these limits its contents count as unknown.
     private const int DeepestValue = 64;
@@ -44,7 +45,10 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
         Unknown
     }
 
-    private readonly CapturedValueReader _reader = new(readsProperties);
+    private readonly DbContext _context;
+    private readonly CapturedValueReader _reader = new();
+    private readonly ValueSnapshots _snapshots = new();
+    private readonly CapturedValuePinner _pinner;
     private readonly Dictionary<object, Knowledge> _values = new(ReferenceEqualityComparer.Instance);
 
     // Parameters that stand for rows. An expression without them is evaluated by EF Core
@@ -53,13 +57,42 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
     private bool _isEvaluated;
     private int _depth;
 
+    /// <param name="context">The context that will run the query.</param>
+    public QuerySourceInspector(DbContext context)
+    {
+        _context = context;
+        _pinner = new CapturedValuePinner(this, _reader, _snapshots);
+    }
+
     /// <summary>A call to <c>IgnoreQueryFilters</c> was found.</summary>
     public bool IgnoresQueryFilters { get; private set; }
 
     /// <summary>Describes the first source that cannot be checked, if there is one.</summary>
     public string? UninspectableSource { get; private set; }
 
-    public void Inspect(Expression expression)
+    /// <summary>
+    /// Inspects a rule or sort and gives the expression to use in its place, which holds the captured
+    /// values that were inspected.
+    /// </summary>
+    public TLambda InspectAndPin<TLambda>(TLambda expression)
+        where TLambda : LambdaExpression
+    {
+        var reduced = _snapshots.Reduce(expression);
+        Inspect(reduced);
+        return IgnoresQueryFilters ? expression : (TLambda)_pinner.Visit(reduced)!;
+    }
+
+    /// <summary>Whether nothing hides in the value or its elements. Checks it if that is still to do.</summary>
+    public bool IsChecked(object value) =>
+        CheckValue(value) == Knowledge.Checked && !IgnoresQueryFilters;
+
+    /// <summary>The inspected elements of a collection, or null when they are not known.</summary>
+    public IReadOnlyList<object?>? Elements(IEnumerable sequence) => _snapshots.Elements(sequence, MostValues);
+
+    /// <summary>Refuses a source that could change after it was inspected.</summary>
+    public void Reject(Expression source) => UninspectableSource ??= Describe(source);
+
+    private void Inspect(Expression expression)
     {
         // Look for a visible call first, before any property is read.
         var finder = new IgnoreQueryFiltersFinder();
@@ -211,7 +244,7 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
     {
         if (Check(source) == Knowledge.Unknown)
         {
-            UninspectableSource ??= Describe(source);
+            Reject(source);
         }
     }
 
@@ -222,9 +255,15 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
             return Knowledge.Checked;
         }
 
-        if (_reader.TryRead(node, out var value))
+        if (_reader.TryRead(node, out var value, out var failure))
         {
             return CheckValue(value);
+        }
+
+        if (failure is not null)
+        {
+            // EF Core will get the exception and not a query.
+            return Knowledge.Checked;
         }
 
         return node switch
@@ -261,7 +300,7 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
         if (!IsOperator(call.Method))
         {
             // EF Core translates a mapped function by name and never calls the method.
-            return context.Model.FindDbFunction(call.Method) is null
+            return _context.Model.FindDbFunction(call.Method) is null
                 ? Unchecked(call.Type)
                 : Knowledge.Checked;
         }
@@ -356,19 +395,13 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
 
     private Knowledge CheckQuery(IQueryable query)
     {
-        Expression expression;
-        bool isDatabaseQuery;
-        try
-        {
-            expression = query.Expression;
-            isDatabaseQuery = query.Provider is IAsyncQueryProvider;
-        }
-        catch (Exception)
+        if (_snapshots.Read(query) is not { } snapshot)
         {
             return Knowledge.Unknown;
         }
 
-        CheckExpression(expression);
+        Inspect(snapshot.Expression);
+        var isDatabaseQuery = snapshot.Provider is IAsyncQueryProvider;
         return !isDatabaseQuery && QueryCarrier.ElementsCanCarryQuery(query.GetType())
             ? Knowledge.ContentsUnknown
             : Knowledge.Checked;
@@ -376,7 +409,7 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
 
     private Knowledge CheckExpression(Expression expression)
     {
-        Inspect(expression);
+        Inspect(_snapshots.Reduce(expression));
         return Knowledge.Checked;
     }
 
@@ -388,26 +421,23 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
             return Knowledge.ContentsUnknown;
         }
 
-        try
-        {
-            var worst = Knowledge.Checked;
-            foreach (var element in sequence is IDictionary dictionary
-                ? dictionary.Keys.Cast<object?>().Concat(dictionary.Values.Cast<object?>())
-                : sequence.Cast<object?>())
-            {
-                worst = Max(worst, CheckValue(element));
-                if (_values.Count > MostValues)
-                {
-                    return Knowledge.ContentsUnknown;
-                }
-            }
-
-            return Contents(worst);
-        }
-        catch (Exception)
+        if (Elements(sequence) is not { } elements)
         {
             return Knowledge.ContentsUnknown;
         }
+
+        var worst = Knowledge.Checked;
+        foreach (var element in elements)
+        {
+            worst = Max(worst, CheckValue(element));
+            if (_values.Count > MostValues)
+            {
+                return Knowledge.ContentsUnknown;
+            }
+        }
+
+        // The elements of a collection that cannot be copied could change before EF Core reads them.
+        return CollectionCopy.IsPossible(sequence.GetType()) ? Contents(worst) : Knowledge.ContentsUnknown;
     }
 
     private bool UsesRows(Expression node)
@@ -469,8 +499,15 @@ internal sealed class QuerySourceInspector(DbContext context, bool readsProperti
             name.StartsWith($"{EntityFramework.Name}.", StringComparison.Ordinal)) &&
         PublicKey(assembly) == PublicKey(EntityFramework);
 
+    /// <summary>The type belongs to EF Core or to the framework, and not to the application.</summary>
+    public static bool IsPlatformType(Type type) =>
+        type.Assembly == typeof(DbContext).Assembly || IsFrameworkType(type);
+
     private static bool IsFrameworkCollection(Type type) =>
         type.Namespace?.StartsWith(typeof(IEnumerable).Namespace!, StringComparison.Ordinal) == true &&
+        IsFrameworkType(type);
+
+    private static bool IsFrameworkType(Type type) =>
         type.Assembly.GetName() is { Name: { } name } assembly &&
         name.StartsWith($"{nameof(System)}.", StringComparison.Ordinal) &&
         FrameworkKeys.Contains(PublicKey(assembly));

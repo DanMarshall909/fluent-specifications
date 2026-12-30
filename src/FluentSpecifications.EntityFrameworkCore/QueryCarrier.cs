@@ -36,6 +36,9 @@ internal static class QueryCarrier
                 ? elements.Any(CanCarryQuery)
                 : typeof(IEnumerable).IsAssignableFrom(type);
 
+    /// <summary>The type of the elements of a sequence, if the type gives one.</summary>
+    public static Type? ElementType(Type type) => ElementTypes(type).FirstOrDefault();
+
     private static bool CanCarryQuery(Type type, HashSet<Type> visited)
     {
         if (!visited.Add(type))

@@ -56,21 +56,24 @@ internal sealed class QueryFilterPolicy
 
     /// <summary>
     /// Looks for a bypass before EF Core sees the expression, which gives an early and precise error.
-    /// With the guard this is a courtesy; without it, it is the only check.
+    /// With the guard this is a courtesy; without it, it is the only check. In both cases the caller
+    /// must use the pinned expression, so that EF Core gets the values that were inspected.
     /// </summary>
     /// <param name="expression">The predicate or sort selector.</param>
     /// <param name="subject">Names the rule or sort at the start of the message.</param>
     /// <param name="nodePath">Where the rule or sort sits.</param>
     /// <param name="ruleId">The ID of the rule, when there is one.</param>
-    public TranslationError? Inspect(
-        Expression expression,
+    /// <param name="pinned">The expression with the captured values that were inspected.</param>
+    public TranslationError? Inspect<TLambda>(
+        TLambda expression,
         string subject,
         string nodePath,
-        string? ruleId = null)
+        string? ruleId,
+        out TLambda pinned)
+        where TLambda : LambdaExpression
     {
-        // EF Core evaluates the rule under the guard's eye, so inspection has no need to run getters.
-        var inspector = new QuerySourceInspector(_context, readsProperties: !IsGuarded);
-        inspector.Inspect(expression);
+        var inspector = new QuerySourceInspector(_context);
+        pinned = inspector.InspectAndPin(expression);
 
         if (inspector.IgnoresQueryFilters)
         {

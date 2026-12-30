@@ -132,8 +132,8 @@ public sealed class RelationalSpecExecutor<T>
 
     private IQueryable<T> PrepareSearch(IQueryable<T> filtered, Search<T> search)
     {
-        InspectOrdering(search.Ordering);
-        var ordered = ApplyOrdering(filtered, search.Ordering);
+        var ordering = InspectOrdering(search.Ordering);
+        var ordered = ApplyOrdering(filtered, ordering);
         var shaped = search.Paging is not null
             ? ordered.Skip(search.Paging.Offset).Take(search.Paging.Size)
             : ordered;
@@ -145,7 +145,7 @@ public sealed class RelationalSpecExecutor<T>
         }
         catch (Exception exception) when (TranslationFailure.Is(exception))
         {
-            var errors = PreflightOrdering(filtered, search.Ordering);
+            var errors = PreflightOrdering(filtered, ordering);
             if (errors.Count > 0)
             {
                 return Preparation<IQueryable<T>>.Failed(errors).GetPlanOrThrow();
@@ -170,22 +170,28 @@ public sealed class RelationalSpecExecutor<T>
         }
     }
 
-    private void InspectOrdering(IReadOnlyList<SearchSort<T>> ordering)
+    private IReadOnlyList<Sort> InspectOrdering(IReadOnlyList<SearchSort<T>> ordering)
     {
         var errors = new List<TranslationError>();
+        var sorts = new List<Sort>();
         for (var index = 0; index < ordering.Count; index++)
         {
             var field = ordering[index].Field;
-            if (_filters.Inspect(field.Selector, Subject(field.Name), NodePath(index)) is { } error)
+            if (_filters.Inspect(field.Selector, Subject(field.Name), NodePath(index), null, out var selector)
+                is { } error)
             {
                 errors.Add(error);
             }
+
+            sorts.Add(new Sort(field.Name, selector, ordering[index].Direction));
         }
 
         if (errors.Count > 0)
         {
             Preparation<IQueryable<T>>.Failed(errors).GetPlanOrThrow();
         }
+
+        return sorts;
     }
 
     private IQueryable<T> Filter(Spec<T> specification)
@@ -198,7 +204,7 @@ public sealed class RelationalSpecExecutor<T>
 
     private static IQueryable<T> ApplyOrdering(
         IQueryable<T> source,
-        IReadOnlyList<SearchSort<T>> ordering)
+        IReadOnlyList<Sort> ordering)
     {
         var query = source;
         for (var index = 0; index < ordering.Count; index++)
@@ -214,9 +220,9 @@ public sealed class RelationalSpecExecutor<T>
             var call = Expression.Call(
                 typeof(Queryable),
                 methodName,
-                [typeof(T), item.Field.ValueType],
+                [typeof(T), item.Selector.ReturnType],
                 query.Expression,
-                Expression.Quote(item.Field.Selector));
+                Expression.Quote(item.Selector));
             query = query.Provider.CreateQuery<T>(call);
         }
 
@@ -225,7 +231,7 @@ public sealed class RelationalSpecExecutor<T>
 
     private static IReadOnlyList<TranslationError> PreflightOrdering(
         IQueryable<T> filtered,
-        IReadOnlyList<SearchSort<T>> ordering)
+        IReadOnlyList<Sort> ordering)
     {
         var errors = new List<TranslationError>();
         for (var index = 0; index < ordering.Count; index++)
@@ -237,7 +243,7 @@ public sealed class RelationalSpecExecutor<T>
             catch (QueryFilterBypassException bypass)
             {
                 errors.Add(QueryFilterPolicy.Bypass(
-                    Subject(ordering[index].Field.Name),
+                    Subject(ordering[index].Name),
                     NodePath(index),
                     cause: bypass));
             }
@@ -245,7 +251,7 @@ public sealed class RelationalSpecExecutor<T>
             {
                 errors.Add(new TranslationError(
                     EntityFrameworkTranslationErrorCodes.SortTranslationFailed,
-                    $"EF Core could not translate sort field '{ordering[index].Field.Name}'.",
+                    $"EF Core could not translate sort field '{ordering[index].Name}'.{TranslationFailure.Detail(exception)}",
                     NodePath(index))
                 {
                     Exception = exception
@@ -265,4 +271,7 @@ public sealed class RelationalSpecExecutor<T>
         ArgumentNullException.ThrowIfNull(specification);
         return _translator.Prepare(specification).GetPlanOrThrow();
     }
+
+    /// <summary>A sort whose selector holds the captured values that were inspected.</summary>
+    private sealed record Sort(string Name, LambdaExpression Selector, SearchSortDirection Direction);
 }
