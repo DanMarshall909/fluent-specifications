@@ -192,9 +192,13 @@ public void A_result_with_errors_nested_causes_context_and_negation_round_trips(
   is available only in the process that ran the check and is `null` afterwards.
 - `ExceptionMessage` can contain candidate values. Treat serialized results that
   contain errors as sensitive, or remove the errors before sending them.
-- Deeply nested rules can exceed the serializer's default depth of 64. Long
-  `Or` chains do not, but deeply alternating named groups can; raise
-  `JsonSerializerOptions.MaxDepth` for those.
+- Two errors are equal when their data is equal; `Exception` is not compared. An
+  error therefore equals its deserialized copy.
+- JSON with a missing, null, or wrongly typed member throws `JsonException`. Only a
+  failure's `Code` and `Path` may be absent.
+- A failure up to 30 named rules deep fits the serializer's default depth of 64.
+  Beyond that, serialization throws. Set a larger `JsonSerializerOptions.MaxDepth`
+  on both sides. Long `Or` chains are one group and do not add depth.
 
 ## Safe by default
 

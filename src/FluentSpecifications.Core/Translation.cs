@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Serialization;
 
@@ -8,6 +10,13 @@ public interface ISpecTranslator<T, TPlan>
     Preparation<TPlan> Prepare(Spec<T> specification);
 }
 
+/// <summary>
+/// Says why infrastructure could not prepare a plan.
+/// </summary>
+/// <remarks>
+/// Every member except <see cref="RuleId"/> is required in JSON. Missing, null, or blank members
+/// are rejected with a <see cref="System.Text.Json.JsonException"/>.
+/// </remarks>
 public sealed record TranslationError
 {
     public TranslationError(
@@ -16,21 +25,55 @@ public sealed record TranslationError
         string nodePath,
         string? ruleId = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        ArgumentException.ThrowIfNullOrWhiteSpace(nodePath);
-
         Code = code;
         Message = message;
         NodePath = nodePath;
         RuleId = ruleId;
     }
 
-    public string Code { get; }
+    /// <summary>
+    /// For serializers. It turns malformed input into a
+    /// <see cref="System.Text.Json.JsonException"/>. The exception is never in the JSON; the
+    /// parameter only distinguishes this constructor from the other one.
+    /// </summary>
+    [JsonConstructor]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public TranslationError(
+        Exception? exception,
+        string? code,
+        string? message,
+        string? nodePath,
+        string? ruleId)
+        : this(
+            JsonMember.NotBlank(code, nameof(Code)),
+            JsonMember.NotBlank(message, nameof(Message)),
+            JsonMember.NotBlank(nodePath, nameof(NodePath)),
+            ruleId)
+    {
+        Exception = exception;
+    }
 
-    public string Message { get; }
+    // Required members need setters that a source-generated serializer context can see.
+    [JsonRequired]
+    public string Code
+    {
+        get;
+        init => field = NotBlank(value);
+    }
 
-    public string NodePath { get; }
+    [JsonRequired]
+    public string Message
+    {
+        get;
+        init => field = NotBlank(value);
+    }
+
+    [JsonRequired]
+    public string NodePath
+    {
+        get;
+        init => field = NotBlank(value);
+    }
 
     public string? RuleId { get; }
 
@@ -51,6 +94,12 @@ public sealed record TranslationError
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Code, Message, NodePath, RuleId);
+
+    private static string NotBlank(string value, [CallerMemberName] string member = "")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value, member);
+        return value;
+    }
 
     private bool PrintMembers(StringBuilder builder)
     {
