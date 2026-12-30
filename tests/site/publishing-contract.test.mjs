@@ -70,10 +70,17 @@ function zip(entries) {
   return Buffer.concat([...locals, directoryBytes, end]);
 }
 
-function nupkg(id, { dependencyVersion = version, commit = 'local', files = {} } = {}) {
+const defaultDependencyExclude = 'Build,Analyzers';
+
+function nupkg(id, {
+  dependencyVersion = version,
+  dependencyExclude = defaultDependencyExclude,
+  commit = 'local',
+  files = {},
+} = {}) {
   const dependencies = id === starter
     ? '<group targetFramework="net11.0" />'
-    : `<group targetFramework="net11.0"><dependency id="${starter}" version="${dependencyVersion}" exclude="Build,Analyzers" /></group>`;
+    : `<group targetFramework="net11.0"><dependency id="${starter}" version="${dependencyVersion}" exclude="${dependencyExclude}" /></group>`;
   return zip({
     [`${id}.nuspec`]: `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
@@ -262,6 +269,7 @@ for (const [name, versions] of [
 for (const [difference, id, options] of [
   ['file list', starter, { files: { 'lib/net11.0/Extra.dll': 'binary' } }],
   ['dependency version', extensions[0], { dependencyVersion: '1.9.0' }],
+  ['dependency asset filter', extensions[0], { dependencyExclude: 'Analyzers' }],
 ]) {
   test(`a published package with a different ${difference} stops the release before any push`, async () => {
     const published = {
