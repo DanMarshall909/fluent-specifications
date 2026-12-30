@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 
 namespace FluentSpecifications;
 
+/// <summary>The direction of one search ordering.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SearchSortDirection>))]
 public enum SearchSortDirection
 {
     Ascending,

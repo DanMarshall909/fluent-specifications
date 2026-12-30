@@ -1,5 +1,10 @@
+using System.Text;
+using System.Text.Json.Serialization;
+
 namespace FluentSpecifications;
 
+/// <summary>The outcome of a diagnostic check.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CheckOutcome>))]
 public enum CheckOutcome
 {
     Passed,
@@ -7,6 +12,8 @@ public enum CheckOutcome
     Error
 }
 
+/// <summary>How much of a rule tree a diagnostic check evaluates.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<DiagnosticMode>))]
 public enum DiagnosticMode
 {
     Complete,
@@ -14,6 +21,7 @@ public enum DiagnosticMode
 }
 
 /// <summary>Says what a <see cref="RuleFailure"/> describes.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<RuleFailureKind>))]
 public enum RuleFailureKind
 {
     /// <summary>A rule did not match.</summary>
@@ -47,23 +55,83 @@ public sealed record RuleFailure(
     IReadOnlyDictionary<string, object?> Context,
     IReadOnlyList<RuleFailure> Causes);
 
+/// <summary>
+/// A rule that threw during a diagnostic check.
+/// </summary>
+/// <param name="RuleId">The ID of the rule that threw.</param>
+/// <param name="Name">The display name of the rule.</param>
+/// <param name="NodePath">Where the rule sits in the composed specification.</param>
+/// <param name="ExceptionType">The full type name of the exception.</param>
+/// <param name="ExceptionMessage">
+/// The exception message. It is serialized with the error and can contain candidate values,
+/// so treat serialized results as sensitive.
+/// </param>
+[method: JsonConstructor]
 public sealed record EvaluationError(
     string RuleId,
     string Name,
     string NodePath,
-    Exception Exception);
+    string ExceptionType,
+    string ExceptionMessage)
+{
+    /// <summary>
+    /// Creates an error for an exception caught in this process.
+    /// </summary>
+    public EvaluationError(string ruleId, string name, string nodePath, Exception exception)
+        : this(
+            ruleId,
+            name,
+            nodePath,
+            TypeName(exception),
+            exception.Message)
+    {
+        Exception = exception;
+    }
 
+    /// <summary>
+    /// The exception itself, or <see langword="null"/> when the error was deserialized.
+    /// It is never serialized or printed.
+    /// </summary>
+    [JsonIgnore]
+    public Exception? Exception { get; init; }
+
+    private static string TypeName(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        var type = exception.GetType();
+        return type.FullName ?? type.Name;
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append(
+            $"RuleId = {RuleId}, Name = {Name}, NodePath = {NodePath}, ExceptionType = {ExceptionType}");
+        return true;
+    }
+}
+
+/// <summary>
+/// The structured result of a diagnostic check. It round-trips through System.Text.Json.
+/// </summary>
 public sealed class CheckResult
 {
-    internal CheckResult(
+    /// <summary>
+    /// Creates a result. Applications normally get one from <see cref="Spec{T}.Check"/>;
+    /// this constructor exists for serializers and test doubles.
+    /// </summary>
+    [JsonConstructor]
+    public CheckResult(
         CheckOutcome outcome,
         IReadOnlyList<RuleFailure> failures,
         IReadOnlyList<EvaluationError> errors,
         bool isComplete)
     {
+        ArgumentNullException.ThrowIfNull(failures);
+        ArgumentNullException.ThrowIfNull(errors);
+
         Outcome = outcome;
-        Failures = failures;
-        Errors = errors;
+        Failures = Array.AsReadOnly(failures.ToArray());
+        Errors = Array.AsReadOnly(errors.ToArray());
         IsComplete = isComplete;
     }
 
