@@ -170,12 +170,19 @@ public sealed class Preparation<TPlan>
 public sealed class SpecificationTranslationException : Exception
 {
     internal SpecificationTranslationException(IReadOnlyList<TranslationError> errors)
-        : base($"Specification translation failed with {errors.Count} error(s).", Cause(errors))
+        : base(Describe(errors), Cause(errors))
     {
         Errors = errors;
     }
 
     public IReadOnlyList<TranslationError> Errors { get; }
+
+    // Only the code and message: the provider exception can contain values and model details.
+    private static string Describe(IReadOnlyList<TranslationError> errors)
+    {
+        var more = errors.Count > 1 ? $" (+{errors.Count - 1} more)" : "";
+        return $"Specification translation failed: [{errors[0].Code}] {errors[0].Message}{more}";
+    }
 
     private static Exception? Cause(IReadOnlyList<TranslationError> errors)
     {
