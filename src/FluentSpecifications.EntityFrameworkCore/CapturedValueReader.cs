@@ -11,9 +11,12 @@ namespace FluentSpecifications.EntityFrameworkCore;
 /// static member, and <see cref="DbContext.Set{TEntity}()"/> on a captured context.
 /// It runs no other method and no delegate, and it reads each member once.
 /// </summary>
-internal sealed class CapturedValueReader
+/// <param name="readsProperties">
+/// Whether to read properties and context sets as well as fields. A field read runs no user code.
+/// </param>
+internal sealed class CapturedValueReader(bool readsProperties)
 {
-    private readonly Dictionary<MemberRead, Result> _reads = [];
+    private readonly Dictionary<MemberRead, Result?> _reads = [];
 
     /// <summary>
     /// Whether the expression has the shape of a captured value. This reads nothing.
@@ -34,9 +37,9 @@ internal sealed class CapturedValueReader
 
     /// <summary>Reads a captured value.</summary>
     /// <returns>
-    /// <see langword="false"/> when the expression is not a captured value. A captured value that
-    /// cannot be read, because its owner is null or its getter throws, is read as null: EF Core
-    /// evaluates the same expression, so it cannot get a query from it either.
+    /// <see langword="false"/> when the expression is not a captured value, or its getter was not
+    /// run or threw, so that nothing is known about the value. A member of a null owner is read as
+    /// null: EF Core cannot get a query from it either.
     /// </returns>
     public bool TryRead(Expression expression, out object? value)
     {
@@ -51,7 +54,7 @@ internal sealed class CapturedValueReader
         return result is not null;
     }
 
-    // The expression is captured. The result is null when a cast does not fit the value.
+    // The expression is captured. The result is null when the value could not be read.
     private Result? Read(Expression expression) => expression switch
     {
         ConstantExpression constant => new Result(constant.Value),
@@ -64,7 +67,7 @@ internal sealed class CapturedValueReader
                 ? operand
                 : null,
         BinaryExpression element => ReadElement(element),
-        MethodCallExpression call => Read(call.Object!) is { } context
+        MethodCallExpression call => readsProperties && Read(call.Object!) is { } context
             ? context.Value is null ? Result.Nothing : Try(() => ReadSet(context.Value, call))
             : null,
         _ => null
@@ -74,8 +77,13 @@ internal sealed class CapturedValueReader
         context,
         [.. call.Arguments.Select(argument => ((ConstantExpression)argument).Value)]);
 
-    private Result ReadMember(object? instance, MemberInfo member)
+    private Result? ReadMember(object? instance, MemberInfo member)
     {
+        if (!readsProperties && member is not FieldInfo)
+        {
+            return null;
+        }
+
         var key = new MemberRead(instance, member);
         if (!_reads.TryGetValue(key, out var result))
         {
@@ -99,7 +107,7 @@ internal sealed class CapturedValueReader
     private static bool IsContextSet(MethodInfo method) =>
         method.Name == nameof(DbContext.Set) && method.DeclaringType == typeof(DbContext);
 
-    private static Result Try(Func<object?> read)
+    private static Result? Try(Func<object?> read)
     {
         try
         {
@@ -107,7 +115,7 @@ internal sealed class CapturedValueReader
         }
         catch (Exception)
         {
-            return Result.Nothing;
+            return null;
         }
     }
 

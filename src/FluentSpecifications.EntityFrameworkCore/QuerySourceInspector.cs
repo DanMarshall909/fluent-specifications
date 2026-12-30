@@ -1,4 +1,7 @@
 using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -7,18 +10,27 @@ using Microsoft.EntityFrameworkCore.Query;
 namespace FluentSpecifications.EntityFrameworkCore;
 
 /// <summary>
-/// Finds <c>IgnoreQueryFilters</c> anywhere an expression can bring it into a query, and query
+/// Finds <c>IgnoreQueryFilters</c> where an expression can bring it into a query, and query
 /// sources that cannot be checked for it. One such call removes global query filters from the
 /// whole query, including the outer one.
 /// </summary>
 /// <remarks>
+/// This predicts what EF Core will do, so it is best effort. <see cref="QueryFilterInterceptor"/>
+/// checks what EF Core did and is what the guarantee rests on.
+///
 /// EF Core replaces a captured query with its expression, so captured values are read and
 /// searched as well. Methods and delegates in the expression are never run: running them could
 /// execute commands, and they could answer differently when EF Core runs them again. Their
 /// results are therefore refused wherever EF Core could use them as a query.
 /// </remarks>
-internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisitor
+/// <param name="context">The context that will run the query.</param>
+/// <param name="readsProperties">Whether to run the getters of captured properties.</param>
+internal sealed class QuerySourceInspector(DbContext context, bool readsProperties) : ExpressionVisitor
 {
+    // Captured data is normally flat. Beyond these limits its contents count as unknown.
+    private const int DeepestValue = 64;
+    private const int MostValues = 10_000;
+
     /// <summary>What is known about a value, from best to worst.</summary>
     private enum Knowledge
     {
@@ -32,13 +44,14 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
         Unknown
     }
 
-    private readonly CapturedValueReader _reader = new();
+    private readonly CapturedValueReader _reader = new(readsProperties);
     private readonly Dictionary<object, Knowledge> _values = new(ReferenceEqualityComparer.Instance);
 
     // Parameters that stand for rows. An expression without them is evaluated by EF Core
     // before translation, and the value it finds becomes part of the query.
     private readonly HashSet<ParameterExpression> _rows = [];
     private bool _isEvaluated;
+    private int _depth;
 
     /// <summary>A call to <c>IgnoreQueryFilters</c> was found.</summary>
     public bool IgnoresQueryFilters { get; private set; }
@@ -49,9 +62,9 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
     public void Inspect(Expression expression)
     {
         // Look for a visible call first, before any property is read.
-        var finder = new BypassCallFinder();
+        var finder = new IgnoreQueryFiltersFinder();
         finder.Visit(expression);
-        IgnoresQueryFilters |= finder.Found;
+        IgnoresQueryFilters |= finder.IgnoresQueryFilters;
 
         // The expression is a separate tree: whether its surroundings are evaluated is irrelevant.
         var wasEvaluated = _isEvaluated;
@@ -110,10 +123,7 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
         {
             // EF Core can translate an operator even where it could evaluate it, and then it
             // uses the operator's source as a query.
-            foreach (var source in Sources(node).Where(source => QueryCarrier.CanBeQuery(source.Type)))
-            {
-                Require(source);
-            }
+            RequireQueries(Sources(node));
         }
         else if (QueryCarrier.IsQuery(node.Type))
         {
@@ -131,6 +141,25 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
         }
 
         return base.VisitInvocation(node);
+    }
+
+    // EF Core evaluates the arguments one by one when another argument must run in the database.
+    protected override Expression VisitNew(NewExpression node)
+    {
+        RequireQueries(node.Arguments);
+        return base.VisitNew(node);
+    }
+
+    protected override Expression VisitNewArray(NewArrayExpression node)
+    {
+        RequireQueries(node.Expressions);
+        return base.VisitNewArray(node);
+    }
+
+    protected override MemberAssignment VisitMemberAssignment(MemberAssignment node)
+    {
+        RequireQueries([node.Expression]);
+        return base.VisitMemberAssignment(node);
     }
 
     protected override Expression VisitLambda<TDelegate>(Expression<TDelegate> node)
@@ -168,6 +197,14 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
         }
 
         return base.VisitExtension(node);
+    }
+
+    private void RequireQueries(IEnumerable<Expression> sources)
+    {
+        foreach (var source in sources.Where(source => QueryCarrier.CanBeQuery(source.Type)))
+        {
+            Require(source);
+        }
     }
 
     private void Require(Expression source)
@@ -229,6 +266,14 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
                 : Knowledge.Checked;
         }
 
+        if (call.Method.Name is nameof(Enumerable.Cast) or nameof(Enumerable.OfType) &&
+            !QueryCarrier.ElementsCanCarryQuery(call.Arguments[0].Type) &&
+            QueryCarrier.ElementsCanCarryQuery(call.Type))
+        {
+            // The elements were not searched, because their declared type did not call for it.
+            return Knowledge.ContentsUnknown;
+        }
+
         var sources = Worst(Sources(call));
         var functions = Contents(Worst(Operands(call).Where(IsFunction).Select(FunctionResult)));
         var worst = Max(sources, functions);
@@ -287,15 +332,26 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
             return _values[value];
         }
 
-        return _values[value] = value switch
+        if (_depth == DeepestValue || _values.Count > MostValues)
+        {
+            return _values[value] = Unchecked(value.GetType(), value is IQueryable or Expression);
+        }
+
+        _depth++;
+        var knowledge = value switch
         {
             IQueryable query => CheckQuery(query),
             Expression expression => CheckExpression(expression),
             Delegate function => Unchecked(function.GetType()),
             IEnumerable sequence when QueryCarrier.ElementsCanCarryQuery(value.GetType()) =>
                 CheckElements(sequence),
-            _ => Knowledge.Checked
+            IEnumerable => Knowledge.Checked,
+
+            // Its operators, such as PriorityQueue.Peek, can hand out what it holds.
+            _ => Contents(Unchecked(value.GetType()))
         };
+        _depth--;
+        return _values[value] = knowledge;
     }
 
     private Knowledge CheckQuery(IQueryable query)
@@ -326,8 +382,8 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
 
     private Knowledge CheckElements(IEnumerable sequence)
     {
-        // Enumerating anything but a framework collection could run user code or a query.
-        if (sequence is not Array && !(IsFrameworkCollection(sequence.GetType()) && IsMaterialized(sequence)))
+        // Enumerating anything but a collection that owns its elements could run user code or a query.
+        if (sequence is not Array && !OwnsItsElements(sequence))
         {
             return Knowledge.ContentsUnknown;
         }
@@ -335,9 +391,15 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
         try
         {
             var worst = Knowledge.Checked;
-            foreach (var element in sequence is IDictionary dictionary ? dictionary.Values : sequence)
+            foreach (var element in sequence is IDictionary dictionary
+                ? dictionary.Keys.Cast<object?>().Concat(dictionary.Values.Cast<object?>())
+                : sequence.Cast<object?>())
             {
                 worst = Max(worst, CheckValue(element));
+                if (_values.Count > MostValues)
+                {
+                    return Knowledge.ContentsUnknown;
+                }
             }
 
             return Contents(worst);
@@ -367,8 +429,10 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
     private static Knowledge Element(Expression element, Knowledge source) =>
         source == Knowledge.Checked ? Knowledge.Checked : Unchecked(element.Type);
 
-    private static Knowledge Unchecked(Type type) =>
-        QueryCarrier.CanBeQuery(type) ? Knowledge.Unknown
+    private static Knowledge Unchecked(Type type) => Unchecked(type, QueryCarrier.CanBeQuery(type));
+
+    private static Knowledge Unchecked(Type type, bool canBeQuery) =>
+        canBeQuery ? Knowledge.Unknown
         : QueryCarrier.CanCarryQuery(type) ? Knowledge.ContentsUnknown
         : Knowledge.Checked;
 
@@ -400,17 +464,34 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
 
     private static bool IsEntityFrameworkExtension(Type type) =>
         type is { IsAbstract: true, IsSealed: true } &&
-        type.Assembly.GetName().Name is { } name &&
-        (name == EntityFrameworkAssembly || name.StartsWith($"{EntityFrameworkAssembly}.", StringComparison.Ordinal));
+        type.Assembly.GetName() is { Name: { } name } assembly &&
+        (name == EntityFramework.Name ||
+            name.StartsWith($"{EntityFramework.Name}.", StringComparison.Ordinal)) &&
+        PublicKey(assembly) == PublicKey(EntityFramework);
 
     private static bool IsFrameworkCollection(Type type) =>
         type.Namespace?.StartsWith(typeof(IEnumerable).Namespace!, StringComparison.Ordinal) == true &&
-        type.Assembly.GetName().Name?.StartsWith($"{nameof(System)}.", StringComparison.Ordinal) == true;
+        type.Assembly.GetName() is { Name: { } name } assembly &&
+        name.StartsWith($"{nameof(System)}.", StringComparison.Ordinal) &&
+        FrameworkKeys.Contains(PublicKey(assembly));
 
-    private static bool IsMaterialized(IEnumerable sequence) =>
-        sequence is ICollection ||
-        sequence.GetType().GetInterfaces().Any(type =>
-            type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>));
+    // The wrappers in ObjectModel, BlockingCollection, and the non-generic collections can all
+    // enumerate a collection that someone else wrote.
+    private static bool OwnsItsElements(IEnumerable sequence)
+    {
+        var type = sequence.GetType();
+        return type.IsGenericType &&
+            IsFrameworkCollection(type) &&
+            type.Namespace != typeof(Collection<>).Namespace &&
+            type.GetGenericTypeDefinition() != typeof(BlockingCollection<>) &&
+            type.GetInterfaces().Any(candidate =>
+                candidate == typeof(ICollection) ||
+                (candidate.IsGenericType &&
+                    candidate.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)));
+    }
+
+    private static string PublicKey(AssemblyName assembly) =>
+        Convert.ToHexString(assembly.GetPublicKeyToken() ?? []);
 
     private static bool ReturnsSourceOrElement(MethodInfo method) =>
         method.Name is nameof(Enumerable.AsEnumerable) or nameof(Enumerable.Cast) or nameof(Enumerable.OfType) ||
@@ -427,32 +508,21 @@ internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisito
         _ => $"a value of type '{source.Type.Name}'"
     };
 
-    private static readonly string EntityFrameworkAssembly = typeof(DbContext).Assembly.GetName().Name!;
+    private static readonly AssemblyName EntityFramework = typeof(DbContext).Assembly.GetName();
 
-    private sealed class BypassCallFinder : ExpressionVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override Expression? Visit(Expression? node) => Found ? node : base.Visit(node);
-
-        protected override Expression VisitMethodCall(MethodCallExpression node)
+    // The framework signs its assemblies with several keys. These types cover the ones that hold
+    // collections.
+    private static readonly HashSet<string> FrameworkKeys =
+    [
+        .. new[]
         {
-            Found |= node.Method.DeclaringType == typeof(EntityFrameworkQueryableExtensions) &&
-                node.Method.Name == nameof(EntityFrameworkQueryableExtensions.IgnoreQueryFilters);
-            return base.VisitMethodCall(node);
-        }
-
-        protected override Expression VisitExtension(Expression node)
-        {
-            if (node.CanReduce)
-            {
-                Visit(node.ReduceAndCheck());
-                return node;
-            }
-
-            return base.VisitExtension(node);
-        }
-    }
+            typeof(List<>),
+            typeof(PriorityQueue<,>),
+            typeof(ConcurrentDictionary<,>),
+            typeof(BlockingCollection<>),
+            typeof(ImmutableArray<>)
+        }.Select(type => PublicKey(type.Assembly.GetName()))
+    ];
 
     private sealed class RowFinder(IReadOnlySet<ParameterExpression> rows) : ExpressionVisitor
     {

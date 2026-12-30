@@ -9,7 +9,7 @@ namespace FluentSpecifications.EntityFrameworkCore.Tests;
 /// <summary>Rules over a tenant database: ways to lose the tenant filter, and ordinary ones.</summary>
 internal static class TenantRules
 {
-    private const string RawAccounts = "SELECT * FROM Accounts";
+    private const string RawAccounts = """SELECT * FROM "Accounts" """;
 
     public static Expression<Func<Account, bool>> Bypass(string route, TenantDbContext context)
     {
@@ -246,7 +246,7 @@ internal static class TenantRules
                 .SelectMany(peer => context.Invoices.Where(invoice => invoice.AccountId == peer.Id))
                 .Any(invoice => invoice.AccountId == account.Id),
             "interpolated SQL" => account => context.Database
-                .SqlQuery<int>($"SELECT Id AS Value FROM Accounts WHERE Id = {OwnAccountId}")
+                .SqlQuery<int>($"""SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {OwnAccountId}""")
                 .Contains(account.Id),
             _ => throw new ArgumentOutOfRangeException(nameof(source))
         };

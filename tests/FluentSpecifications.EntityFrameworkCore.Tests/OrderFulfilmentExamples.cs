@@ -538,6 +538,7 @@ public sealed class OrderFulfilmentExamples
                     connection,
                     sqlite => sqlite.UseRelationalNulls(useRelationalNulls))
                 .AddInterceptors(commandCounter)
+                .UseSpecificationQueryFilterGuard()
                 .Options;
             var context = new OrderDbContext(options);
             await context.Database.EnsureCreatedAsync();

@@ -107,7 +107,10 @@ public sealed class TranslationCauseTests
 
     private static DbContextOptions<TContext> Options<TContext>(SqliteConnection connection)
         where TContext : DbContext =>
-        new DbContextOptionsBuilder<TContext>().UseSqlite(connection).Options;
+        new DbContextOptionsBuilder<TContext>()
+            .UseSqlite(connection)
+            .UseSpecificationQueryFilterGuard()
+            .Options;
 
     public sealed class Item
     {
