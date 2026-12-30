@@ -5,6 +5,26 @@ order: 10
 section: Reference
 ---
 
+## EF Core with query filters: add one line
+
+If you use the EF Core package and any entity has a global query filter, register the
+query filter guard, or the repository refuses every rule with
+`ef-core-query-filter-guard-missing`:
+
+```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TenantRegistration.AddTenantData(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String)"
+public static IServiceCollection AddTenantData(
+    this IServiceCollection services,
+    string connectionString) =>
+    services
+        .AddDbContext<TenantDbContext>(options => options
+            .UseSqlite(connectionString)
+            .UseSpecificationQueryFilterGuard())
+        .AddScoped<DbContext>(provider => provider.GetRequiredService<TenantDbContext>())
+        .AddScoped(typeof(IReadRepository<>), typeof(EntityFrameworkRepository<>));
+```
+
+[The EF Core guide](/docs/ef-core/#global-filters-still-apply) says what it guarantees.
+
 ## Requirements
 
 2.0.0 targets `net11.0` only and is built with C# 15. The EF Core package
@@ -29,8 +49,8 @@ unreleased development version 1.2.0. Keep all packages on the same version.
 | `CheckOutcome`, `DiagnosticMode`, `RuleFailureKind`, and `SearchSortDirection` serialize as names | Update readers that expect numbers; .NET readers still accept numbers |
 | `CheckResult` rejects an outcome that contradicts its failures and errors, and diagnostic records reject nulls and undefined enum values | Fix test doubles that build such results |
 | `EvaluationError.ToString()`, equality, and hash code omit the exception | Compare or log `Exception` explicitly where you need it |
-| The EF adapter refuses rules and sorts that call `IgnoreQueryFilters` with `ef-core-query-filter-bypass-refused` | Move that query into infrastructure |
-| The EF adapter refuses rules and sorts that get a query or sequence from a method or delegate with `ef-core-uninspectable-query-source-refused` | Call it first and capture the result. See [the EF Core guide](/docs/ef-core/#get-queries-and-sequences-before-defining-the-rule) |
+| The EF adapter refuses a model with query filters when the guard is not registered, with `ef-core-query-filter-guard-missing` | Add `UseSpecificationQueryFilterGuard()` to the context's options |
+| The EF adapter refuses rules and sorts that bring `IgnoreQueryFilters` into a query, with `ef-core-query-filter-bypass-refused` | Move that query into infrastructure |
 | Unmapped entities and untranslatable global filters report `ef-core-entity-set-unqueryable` | Update code that matches error codes |
 | `SpecificationTranslationException` has an inner exception | Check that logging it is acceptable |
 

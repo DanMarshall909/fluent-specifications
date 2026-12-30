@@ -21,6 +21,31 @@ and expression packages transitively:
 dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 2.0.0
 ```
 
+### Register the query filter guard
+
+If any entity in the model has a global query filter, such as a tenant or soft-delete
+filter, add `UseSpecificationQueryFilterGuard()` where the context is configured:
+
+```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TenantRegistration.AddTenantData(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String)"
+public static IServiceCollection AddTenantData(
+    this IServiceCollection services,
+    string connectionString) =>
+    services
+        .AddDbContext<TenantDbContext>(options => options
+            .UseSqlite(connectionString)
+            .UseSpecificationQueryFilterGuard())
+        .AddScoped<DbContext>(provider => provider.GetRequiredService<TenantDbContext>())
+        .AddScoped(typeof(IReadRepository<>), typeof(EntityFrameworkRepository<>));
+```
+
+Without that line the repository refuses every rule with
+`ef-core-query-filter-guard-missing`. A model without query filters does not need it.
+The guard works with pooled contexts and context factories, and registering it twice is
+harmless. [Global filters still apply](#global-filters-still-apply) explains what it
+guarantees.
+
+### Query through the repository
+
 EF Core then supplies one implementation for mapped reference types:
 
 ```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.OrderFulfilmentExamples.Repository_example_executes_the_same_rule_in_sqlite"
@@ -134,8 +159,9 @@ public async Task An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_
 | `ef-core-composition-translation-failed` | Each rule translates but the composition does not |
 | `ef-core-sort-translation-failed` | One sort field cannot be translated |
 | `ef-core-search-translation-failed` | The complete search cannot be translated |
-| `ef-core-query-filter-bypass-refused` | A rule or sort calls `IgnoreQueryFilters` |
-| `ef-core-uninspectable-query-source-refused` | A rule or sort gets a query or sequence from a method or delegate |
+| `ef-core-query-filter-guard-missing` | The model has a global query filter, but the context does not register the guard |
+| `ef-core-query-filter-bypass-refused` | A rule or sort brings `IgnoreQueryFilters` into the query |
+| `ef-core-uninspectable-query-source-refused` | Without the guard only: a rule or sort gets a query, sequence, or predicate from a call |
 
 The codes are constants on `EntityFrameworkTranslationErrorCodes`.
 
@@ -210,10 +236,43 @@ mentioned it, and that list materialization is no-tracking.
 tenant, soft-delete, or other EF model filters. Repositories should never rely
 on a specification to neutralize those safety boundaries.
 
-One `IgnoreQueryFilters` call anywhere in an EF Core query removes the filters
-from the whole query. The adapter therefore refuses, before any command, a rule
-or sort that brings one in: written inline, inside a captured query, collection,
-or expression, behind a property that returns a query, or with named filter keys:
+One `IgnoreQueryFilters` call anywhere in an EF Core query removes the filters from
+the whole query. A rule can bring one in without showing it, for example through a
+helper method that returns a query. The guard therefore checks the query that EF Core
+is about to compile, after EF Core has evaluated captured values and inlined captured
+queries. If the call is there, whatever route it took, the query is refused before its
+command runs:
+
+```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.The_guard_finds_a_bypass_inside_a_helper_and_names_the_rule"
+[Fact]
+public async Task The_guard_finds_a_bypass_inside_a_helper_and_names_the_rule()
+{
+    await using var database = await TenantDatabase.CreateAsync();
+    var context = database.Context;
+    var repository = new EntityFrameworkRepository<Account>(context);
+    var probe = new Probe();
+    var harmless = Spec.Define<Account>("account.any", "Any", account => account.Id > 0);
+    var bypass = Spec.Define(BypassRuleId, "Bypass", Uninspectable("helper method", context, probe));
+
+    var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
+        repository.ListAsync(harmless.And(bypass)));
+
+    var error = Assert.Single(exception.Errors);
+    Assert.Equal(EntityFrameworkTranslationErrorCodes.QueryFilterBypass, error.Code);
+    Assert.Equal(BypassRuleId, error.RuleId);
+    Assert.Equal("$.right", error.NodePath);
+    Assert.NotNull(error.Exception);
+    Assert.Same(error.Exception, exception.InnerException);
+    Assert.Empty(database.Commands.Executed);
+}
+```
+
+This applies to every named filter, including ones such as soft delete. Code
+that must ignore a filter belongs in infrastructure, outside the repository. The guard
+does not affect queries that the application runs itself.
+
+A call that is visible in the rule or in captured data is reported before EF Core
+evaluates anything:
 
 ```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_ignores_query_filters_is_refused_before_any_command(System.String)"
 [Theory]
@@ -223,7 +282,6 @@ public async Task A_rule_that_ignores_query_filters_is_refused_before_any_comman
     await using var database = await TenantDatabase.CreateAsync();
     var repository = new EntityFrameworkRepository<Account>(database.Context);
     var rule = Spec.Define(BypassRuleId, "Bypass", Bypass(route, database.Context));
-    database.Commands.Reset();
 
     var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
         repository.ListAsync(rule));
@@ -236,69 +294,84 @@ public async Task A_rule_that_ignores_query_filters_is_refused_before_any_comman
 }
 ```
 
-This applies to every named filter, including ones such as soft delete. Code
-that must ignore a filter belongs in infrastructure, outside the repository.
+### What rules can use
 
-### Get queries and sequences before defining the rule
-
-The adapter never runs a rule's methods or delegates to see what they return. A
-rule that uses such a result as a query or sequence is refused with
-`ef-core-uninspectable-query-source-refused`, and the code is not called:
-
-```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_gets_a_query_from_a_call_is_refused_without_running_it(System.String)"
-[Theory]
-[MemberData(nameof(UninspectableRoutes))]
-public async Task A_rule_that_gets_a_query_from_a_call_is_refused_without_running_it(string route)
-{
-    await using var database = await TenantDatabase.CreateAsync();
-    var repository = new EntityFrameworkRepository<Account>(database.Context);
-    var probe = new Probe();
-    var rule = Spec.Define(BypassRuleId, "Bypass", Uninspectable(route, database.Context, probe));
-    database.Commands.Reset();
-
-    var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
-        repository.ListAsync(rule));
-
-    var error = Assert.Single(exception.Errors);
-    Assert.Equal(EntityFrameworkTranslationErrorCodes.UninspectableQuerySource, error.Code);
-    Assert.Equal(BypassRuleId, error.RuleId);
-    Assert.Equal("$", error.NodePath);
-    Assert.Equal(0, probe.Invocations);
-    Assert.Empty(database.Commands.Executed);
-}
-```
+With the guard, a rule can use whatever EF Core can translate:
 
 | In a rule or sort | Result |
 | --- | --- |
-| Captured lists, arrays, sets, strings, and queries | Accepted |
-| `context.Others.Any(...)` and LINQ or EF Core operators | Accepted |
-| `Ids()` returning `int[]`, or a method returning a value that is not a sequence | Accepted |
-| A method returning `List<int>`, `IEnumerable<int>`, `IQueryable<T>`, or `object` | Refused |
-| A query extension method of your own, such as `context.Orders.Active()` | Refused |
-| A captured `Func<IQueryable<T>>` | Refused |
+| Captured lists, sets, strings, queries, and predicate expressions | Accepted |
+| `context.Others.Any(...)`, `context.Set<T>()`, and LINQ or EF Core operators | Accepted |
+| A helper that returns a list, a query, or a predicate expression | Accepted |
+| Your own query extension method, such as `context.Orders.Active()` | Accepted |
 | A method mapped with `HasDbFunction` | Accepted |
+| Anything that brings `IgnoreQueryFilters` into the query | Refused |
+| `IgnoreQueryFilters` written in the rule, or in a query that it captures in a variable, even if only a helper uses it | Refused |
 
-`List<int>` is refused because a class derived from it can also be a query, and EF
-Core then uses it as one. In each refused case, call the method first, assign the
-result to a variable, and use the variable in the rule.
+EF Core evaluates helpers and property getters while it prepares a query. The adapter
+prepares each query once before running it, so that code runs at least twice, and a
+helper that queries the database does so each time. Call an expensive helper before
+defining the rule and capture the result.
 
-### What this does not cover
+### What the guard does not cover
 
-The guarantee is that a rule or sort cannot remove a query filter with
-`IgnoreQueryFilters`, given captured values that do not change. It is not a
-sandbox:
+The guarantee is that `IgnoreQueryFilters` in a rule or sort cannot remove a global
+filter from the query that the repository runs. It is not a sandbox:
 
-- EF Core reads captured values again after they are checked. A property that
-  returns a different query each time it is read, or a captured variable, field,
-  or collection that other code changes in between, can still bring in an
-  unfiltered query.
-- Raw SQL inside a subquery, such as `Database.SqlQueryRaw`, and data that a rule's
-  own code loads can use rows that filters would hide in order to decide which
-  visible rows match.
-- A property getter is your code. The adapter reads each property that could hold
-  a query once, so a getter that runs a command runs it once more.
+- Code in a rule can run commands and load data of its own, including rows that a
+  filter would hide, while EF Core prepares the query. It does so even if the query is
+  then refused. It can also change a value that the filter reads, such as the current
+  tenant.
+- Raw SQL inside a subquery, such as `Database.SqlQueryRaw`, can read hidden rows to
+  decide which visible rows match.
+- If one of your filter definitions itself calls `IgnoreQueryFilters`, EF Core also
+  drops the filters from the parts of the query that follow it.
+- Other EF Core query interceptors and replaced services can rewrite a query after the
+  guard has checked it.
+- `RelationalSpecTranslator<T>.Prepare` returns an expression. A query that you build
+  from it is your own and is not guarded.
 
 Do not build rules from untrusted input.
+
+### Running without the guard
+
+EF Core does not allow query interceptors together with `UseInternalServiceProvider`.
+If you cannot register the guard, you can accept a weaker check explicitly:
+
+```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.QueryFilterGuardRegistrationTests.The_opt_out_runs_with_inspection_only"
+[Fact]
+public async Task The_opt_out_runs_with_inspection_only()
+{
+    await using var database = await TenantDatabase.CreateAsync(isGuarded: false);
+    var repository = new EntityFrameworkRepository<Account>(
+        database.Context,
+        MissingQueryFilterGuard.InspectRulesOnly);
+
+    var accounts = await repository.ListAsync(Spec.Always<Account>());
+
+    Assert.Equal([OwnAccountId], accounts.Select(account => account.Id));
+    Assert.Throws<ArgumentOutOfRangeException>(() =>
+        new EntityFrameworkRepository<Account>(database.Context, (MissingQueryFilterGuard)99));
+}
+```
+
+The adapter then only inspects rules. It cannot see what a call returns, so it refuses
+these rules with `ef-core-uninspectable-query-source-refused`:
+
+| Refused without the guard | Assign this to a variable and use the variable |
+| --- | --- |
+| `Ids().Contains(x.Id)` where `Ids()` returns `List<int>`, `IReadOnlyList<int>`, or another unsealed or interface type | The list. A method that returns `int[]` is accepted as it is |
+| `context.Orders.Active().Any(...)` with your own extension method | The complete query, `context.Orders.Active()` |
+| `context.Orders.Where(IsActive())` or `x.Orders.AsQueryable().Any(IsActive())` | The predicate expression |
+| `lookup["key"].Contains(x.Id)` | The group, copied to a list |
+| `context.Set<T>(name)` with a captured name | The set |
+| `list[0].Query.Any(...)` | The query |
+| `factory().Any(...)` with a captured `Func<IQueryable<T>>` | The query that it returns |
+
+Inspection is best effort. EF Core reads captured values again afterwards, so a property
+that returns a different query each time, or a variable or collection that changes in
+between, can still remove the filters. The adapter also reads each captured property that
+could hold a query once, so a getter that runs a command runs it once more.
 
 ## Provider limits are real
 

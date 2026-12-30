@@ -148,5 +148,6 @@ Read [defining rules](/docs/defining-rules/) for naming and catalog design, then
 rules. Read the [repository guide](/docs/repositories/) before choosing a
 persistence boundary. If the rules will reach a relational database, read the
 [EF Core guide](/docs/ef-core/) before assuming an in-memory match will
-translate. The [prior-art notes](/docs/prior-art/) explain the design lineage
+translate. A model with global query filters also needs
+[one line of configuration](/docs/ef-core/#register-the-query-filter-guard). The [prior-art notes](/docs/prior-art/) explain the design lineage
 and where Fluent Specifications deliberately differs.

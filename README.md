@@ -130,12 +130,14 @@ implement the same contract without referencing EF.
 The EF implementation preflights translation and materializes `List`, `Page`,
 `Any`, or `Count` operations. Unsupported filters or sorts produce structured
 translation errors before a `SELECT`; they never trigger implicit client-side
-filtering. A rule or sort is refused before any command if it calls
-`IgnoreQueryFilters`, reaches such a call through a captured value, or gets a
-query or sequence from a method or delegate that cannot be checked. This guards
-global query filters such as tenant isolation against that call. It does not
-sandbox rules: they run your code, and
-[some cases are not covered](https://fluent-specifications.danmarshall.dev/docs/ef-core/#what-this-does-not-cover).
+filtering.
+
+If your model has global query filters, such as tenant isolation, add
+`UseSpecificationQueryFilterGuard()` to the context's options. The repository refuses
+to run without it. The guard checks each query when EF Core compiles it and refuses one
+into which a rule or sort has brought `IgnoreQueryFilters`, before that query's command
+runs. It protects the filters on the repository's query. It does not sandbox rules:
+[code that a rule calls can still run commands and read data](https://fluent-specifications.danmarshall.dev/docs/ef-core/#what-the-guard-does-not-cover).
 The public API does not accept or return `IQueryable`.
 
 The repository package also ships `InMemoryReadRepository<T>` for fast tests
@@ -165,8 +167,8 @@ limitations, and the limits of SQLite-based testing.
 - `FluentSpecifications.Repositories` — optional provider-neutral
   `IReadRepository<T>` contract and in-memory implementation.
 - `FluentSpecifications.EntityFrameworkCore` — relational translation
-  preflight and an `EntityFrameworkRepository<T>` implementation for
-  infrastructure.
+  preflight, a query filter guard, and an `EntityFrameworkRepository<T>`
+  implementation for infrastructure.
 - `OrderFulfilment` — the executable domain example used throughout the tests
   and documentation.
 - `FluentSpecifications.Docs` — Roslyn-based extraction of real source symbols
