@@ -21,3 +21,18 @@ tool in `list` mode when the exact ID is unclear.
 
 The GitHub Pages workflow validates pull requests. Deployments occur only from
 `main` and publish the generated `docs/` directory beneath `gh-pages:/docs`.
+
+## Scripts
+
+Script logic lives in bash: `eng/Assert-NextPackageVersion.sh`,
+`eng/Pack-PackageSuite.sh`, and `publish.sh`. Each has a PowerShell wrapper with
+the same name that maps its parameters and forwards to bash through
+`eng/Invoke-BashScript.ps1`. Change behaviour in the `.sh` file only.
+
+The scripts target bash 3.2 (the version macOS ships) and also run under Git Bash
+on Windows. They need the .NET SDK, Node.js, git, and curl, depending on the
+script. Workflows and tests call the bash scripts directly. PowerShell is needed
+only to run the wrappers, and their tests are reported as skipped when `pwsh` is
+not on `PATH`.
+
+`publish.sh` commits, pushes `main`, and force-pushes `gh-pages`.

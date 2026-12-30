@@ -56,8 +56,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Pack the public NuGet package suite
-        shell: pwsh
-        run: ./eng/Pack-PackageSuite.ps1 -Configuration Release -OutputPath artifacts/packages -NoRestore
+        shell: bash
+        run: ./eng/Pack-PackageSuite.sh --configuration Release --output-path artifacts/packages --no-restore
 
       - name: Retain the verified NuGet artifacts
         uses: actions/upload-artifact@v6

@@ -5,21 +5,18 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 const root = process.cwd();
-const versionGate = join(root, 'eng', 'Assert-NextPackageVersion.ps1');
+const versionGate = join(root, 'eng', 'Assert-NextPackageVersion.sh');
 
 function runGate(candidateVersion, publishedVersions, extraArguments = []) {
   return spawnSync(
-    'pwsh',
+    'bash',
     [
-      '-NoLogo',
-      '-NoProfile',
-      '-File',
       versionGate,
-      '-PackageId',
+      '--package-id',
       'DanMarshall.FluentSpecifications',
-      '-CandidateVersion',
+      '--candidate-version',
       candidateVersion,
-      '-PublishedVersionsJson',
+      '--published-versions-json',
       JSON.stringify(publishedVersions),
       ...extraArguments,
     ],
@@ -34,6 +31,7 @@ test('the version gate accepts each immediate semantic-version transition', () =
     { published: ['1.0.0'], candidate: '1.1.0' },
     { published: ['1.0.0'], candidate: '2.0.0' },
     { published: ['1.0.0', '1.1.0'], candidate: '1.1.1' },
+    { published: ['1.0.0', '1.2.0'], candidate: '2.0.0' },
   ]) {
     const result = runGate(example.candidate, example.published);
 
@@ -47,10 +45,10 @@ test('the version gate accepts each immediate semantic-version transition', () =
 
 test('the version gate supports coordinated first releases and rejects mutable retries', () => {
   const coordinatedFirst = runGate('1.2.0', [], [
-    '-FirstStableVersion',
+    '--first-stable-version',
     '1.2.0',
   ]);
-  const retry = runGate('1.2.0', ['1.2.0'], ['-AllowAlreadyPublished']);
+  const retry = runGate('1.2.0', ['1.2.0'], ['--allow-already-published']);
 
   assert.equal(
     coordinatedFirst.status,
@@ -80,17 +78,14 @@ test('the version gate rejects duplicates, gaps, and non-release versions', () =
 
 test('network failures retain their original error instead of assuming an HTTP response', () => {
   const result = spawnSync(
-    'pwsh',
+    'bash',
     [
-      '-NoLogo',
-      '-NoProfile',
-      '-File',
       versionGate,
-      '-PackageId',
+      '--package-id',
       'DanMarshall.FluentSpecifications',
-      '-CandidateVersion',
+      '--candidate-version',
       '1.1.0',
-      '-PackageIndexUri',
+      '--package-index-uri',
       'http://127.0.0.1:1/index.json',
     ],
     { cwd: root, encoding: 'utf8' },
@@ -122,9 +117,9 @@ test('NuGet publication reads, verifies, and packs one coordinated suite before 
   assert.ok(gateStep < packStep, 'version verification must precede packing');
   assert.ok(gateStep < authenticationStep, 'version verification must precede OIDC');
   assert.match(workflow, /-getProperty:PackageVersion/);
-  assert.match(workflow, /Assert-NextPackageVersion\.ps1/);
+  assert.match(workflow, /Assert-NextPackageVersion\.sh/);
   assert.match(workflow, /release_version:/);
-  assert.match(workflow, /Pack-PackageSuite\.ps1/);
+  assert.match(workflow, /Pack-PackageSuite\.sh/);
   assert.doesNotMatch(workflow, /\n\s+push:/);
   assert.doesNotMatch(workflow, /VERSION_PREFIX|BASE_COMMIT_COUNT|git rev-list/);
 });
