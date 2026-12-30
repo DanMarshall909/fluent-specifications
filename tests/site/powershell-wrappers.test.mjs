@@ -35,7 +35,7 @@ const wrappers = [
       '-PackageId', 'My "quoted" package',
       '-CandidateVersion', '2.0.0',
       '-FirstStableVersion', '1.0.0',
-      '-PublishedVersionsJson', '["1.0.0", "1.2.0"]',
+      '-PublishedVersionsJson', '["1.0.0", "1.1.0"]',
       '-PackageIndexUri', 'http://example.invalid/a b.json',
     ],
     expected: [
@@ -45,7 +45,7 @@ const wrappers = [
       '--published-versions-json-env', publishedVersionsVariable,
       '--package-index-uri', 'http://example.invalid/a b.json',
     ],
-    publishedVersions: '["1.0.0", "1.2.0"]',
+    publishedVersions: '["1.0.0", "1.1.0"]',
   },
 ];
 
@@ -143,16 +143,16 @@ test('the version-gate wrapper reaches the real bash gate', whenPwsh, () => {
   const parameters = (candidate) => [
     '-PackageId', 'My "quoted" package',
     '-CandidateVersion', candidate,
-    '-PublishedVersionsJson', '["1.0.0", "1.2.0"]',
+    '-PublishedVersionsJson', '["1.0.0", "1.1.0"]',
   ];
 
   const accepted = runPwsh(gate, parameters('2.0.0'));
-  const rejected = runPwsh(gate, parameters('1.2.0'));
+  const rejected = runPwsh(gate, parameters('1.1.0'));
 
   assert.equal(accepted.status, 0, `${accepted.stdout}${accepted.stderr}`);
-  assert.match(accepted.stdout, /Verified My "quoted" package 2\.0\.0 as the next release after 1\.2\.0\./);
+  assert.match(accepted.stdout, /Verified My "quoted" package 2\.0\.0 as the next release after 1\.1\.0\./);
   assert.equal(rejected.status, 1);
-  assert.match(rejected.stderr, /My "quoted" package 1\.2\.0 has already been published\./);
+  assert.match(rejected.stderr, /My "quoted" package 1\.1\.0 has already been published\./);
 });
 
 test('the version-gate wrapper leaves the environment of its caller unchanged', whenPwsh, () => {

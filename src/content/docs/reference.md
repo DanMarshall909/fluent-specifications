@@ -80,8 +80,9 @@ The 2.0.0 suite publishes four coordinated packages for .NET 11:
 | `DanMarshall.FluentSpecifications.EntityFrameworkCore` | Relational executor and repository implementation | Starter, repository, expressions, and EF Core Relational |
 
 The starter package began at 1.0.0 and retains **zero third-party package
-dependencies**. The optional extensions join at 1.2.0 and do not become
-transitive dependencies of the starter. Installing the EF package brings the
+dependencies**. Its last release for .NET 10 is 1.1.0. The optional extensions are
+first published at 2.0.0, require .NET 11, and do not become transitive
+dependencies of the starter. Installing the EF package brings the
 repository and expression assemblies plus Microsoft's relational EF Core 11
 runtime. The starter's source generator runs in projects that reference it
 directly or through an extension.

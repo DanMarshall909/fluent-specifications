@@ -31,7 +31,7 @@ test('the version gate accepts each immediate semantic-version transition', () =
     { published: ['1.0.0'], candidate: '1.1.0' },
     { published: ['1.0.0'], candidate: '2.0.0' },
     { published: ['1.0.0', '1.1.0'], candidate: '1.1.1' },
-    { published: ['1.0.0', '1.2.0'], candidate: '2.0.0' },
+    { published: ['1.0.0', '1.1.0'], candidate: '2.0.0' },
   ]) {
     const result = runGate(example.candidate, example.published);
 
@@ -44,20 +44,23 @@ test('the version gate accepts each immediate semantic-version transition', () =
 });
 
 test('the version gate supports coordinated first releases and rejects mutable retries', () => {
-  const coordinatedFirst = runGate('1.2.0', [], [
+  const coordinatedFirst = runGate('2.0.0', [], [
     '--first-stable-version',
-    '1.2.0',
+    '2.0.0',
   ]);
-  const retry = runGate('1.2.0', ['1.2.0'], ['--allow-already-published']);
+  const retry = runGate('2.0.0', ['2.0.0']);
+  const forcedRetry = runGate('2.0.0', ['2.0.0'], ['--allow-already-published']);
 
   assert.equal(
     coordinatedFirst.status,
     0,
     `a new extension should join the current suite:\n${coordinatedFirst.stdout}${coordinatedFirst.stderr}`,
   );
-  assert.notEqual(
-    retry.status,
-    0,
+  assert.notEqual(forcedRetry.status, 0, 'the gate must not offer a way around the check');
+  assert.equal(retry.status, 1);
+  assert.match(
+    retry.stderr,
+    /2\.0\.0 has already been published/,
     'a new workflow run must not rebuild an already-published package version',
   );
 });
