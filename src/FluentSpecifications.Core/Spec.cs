@@ -89,6 +89,18 @@ public sealed class Spec<T>
 
 public static class Spec
 {
+    /// <summary>The rule ID of a failure reported by a negation.</summary>
+    public const string NegationRuleId = "spec.not";
+
+    /// <summary>The rule ID of the failure that groups the alternatives of an Or.</summary>
+    public const string AlternativesRuleId = "spec.or";
+
+    /// <summary>The rule ID of <see cref="Always{T}"/>.</summary>
+    public const string AlwaysRuleId = "spec.always";
+
+    /// <summary>The rule ID of <see cref="Never{T}"/>.</summary>
+    public const string NeverRuleId = "spec.never";
+
     public static Spec<T> Define<T>(
         string id,
         string name,
@@ -213,7 +225,7 @@ internal static class SpecEvaluator
         CheckOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var result = CheckNode(node, candidate, options.Mode, "$");
+        var result = CheckNode(node, candidate, options.Mode, "$", explainMatch: false);
         return new CheckResult(result.Outcome, result.Failures, result.Errors, result.IsComplete);
     }
 
@@ -249,32 +261,43 @@ internal static class SpecEvaluator
         }
     }
 
+    // explainMatch is set underneath a negation, where the rules that matched are
+    // the reason for a failure and so have to be collected as well.
     private static NodeCheck CheckNode<T>(
         SpecNode<T> node,
         T candidate,
         DiagnosticMode mode,
-        string nodePath) => node switch
+        string nodePath,
+        bool explainMatch) => node switch
         {
-            AlwaysNode<T> => NodeCheck.Passed,
-            NeverNode<T> => NodeCheck.Failed(Failure(
-                RuleFailureKind.Rule,
-                new RuleDescriptor("spec.never", "Never", "The rule never matches.", null, null),
-                nodePath)),
-            LeafNode<T> leaf => CheckLeaf(leaf, candidate, nodePath),
-            NamedNode<T> named => CheckNamed(named, candidate, mode, nodePath),
-            AndNode<T> and => CheckAnd(and, candidate, mode, nodePath),
-            OrNode<T> or => CheckOr(or, candidate, mode, nodePath),
+            AlwaysNode<T> => explainMatch
+                ? NodeCheck.PassedBecause(Matched(AlwaysDescriptor, nodePath))
+                : NodeCheck.Passed,
+            NeverNode<T> => NodeCheck.Failed(Failure(RuleFailureKind.Rule, NeverDescriptor, nodePath)),
+            LeafNode<T> leaf => CheckLeaf(leaf, candidate, nodePath, explainMatch),
+            NamedNode<T> named => CheckNamed(named, candidate, mode, nodePath, explainMatch),
+            AndNode<T> and => CheckAnd(and, candidate, mode, nodePath, explainMatch),
+            OrNode<T> or => CheckOr(or, candidate, mode, nodePath, explainMatch),
             NotNode<T> not => CheckNot(not, candidate, mode, nodePath),
             _ => throw new UnreachableException($"Unknown specification node: {node.GetType().Name}.")
         };
 
-    private static NodeCheck CheckLeaf<T>(LeafNode<T> leaf, T candidate, string nodePath)
+    private static NodeCheck CheckLeaf<T>(
+        LeafNode<T> leaf,
+        T candidate,
+        string nodePath,
+        bool explainMatch)
     {
         try
         {
-            return leaf.Matches(candidate)
-                ? NodeCheck.Passed
-                : NodeCheck.Failed(Failure(RuleFailureKind.Rule, leaf.Metadata, nodePath));
+            if (!leaf.Matches(candidate))
+            {
+                return NodeCheck.Failed(Failure(RuleFailureKind.Rule, leaf.Metadata, nodePath));
+            }
+
+            return explainMatch
+                ? NodeCheck.PassedBecause(Matched(leaf.Metadata, nodePath))
+                : NodeCheck.Passed;
         }
         catch (Exception exception)
         {
@@ -290,34 +313,40 @@ internal static class SpecEvaluator
         NamedNode<T> named,
         T candidate,
         DiagnosticMode mode,
-        string nodePath)
+        string nodePath,
+        bool explainMatch)
     {
-        var child = CheckNode(named.Child, candidate, mode, $"{nodePath}.rule");
-        if (child.Outcome != CheckOutcome.Failed)
+        var child = CheckNode(named.Child, candidate, mode, $"{nodePath}.rule", explainMatch);
+        return child.Outcome switch
         {
-            return child;
-        }
-
-        return new NodeCheck(
-            CheckOutcome.Failed,
-            [Failure(RuleFailureKind.Rule, named.Metadata, nodePath, child.Failures)],
-            child.Errors,
-            child.IsComplete);
+            CheckOutcome.Failed => new NodeCheck(
+                CheckOutcome.Failed,
+                [Failure(RuleFailureKind.Rule, named.Metadata, nodePath, child.Failures)],
+                child.Errors,
+                child.IsComplete,
+                []),
+            CheckOutcome.Passed when explainMatch => child with
+            {
+                Matches = [Matched(named.Metadata, nodePath, child.Matches)]
+            },
+            _ => child
+        };
     }
 
     private static NodeCheck CheckAnd<T>(
         AndNode<T> and,
         T candidate,
         DiagnosticMode mode,
-        string nodePath)
+        string nodePath,
+        bool explainMatch)
     {
-        var left = CheckNode(and.Left, candidate, mode, $"{nodePath}.left");
+        var left = CheckNode(and.Left, candidate, mode, $"{nodePath}.left", explainMatch);
         if (mode == DiagnosticMode.ShortCircuit && left.Outcome == CheckOutcome.Failed)
         {
             return left with { IsComplete = false };
         }
 
-        var right = CheckNode(and.Right, candidate, mode, $"{nodePath}.right");
+        var right = CheckNode(and.Right, candidate, mode, $"{nodePath}.right", explainMatch);
         var outcome = left.Outcome == CheckOutcome.Failed || right.Outcome == CheckOutcome.Failed
             ? CheckOutcome.Failed
             : left.Outcome == CheckOutcome.Error || right.Outcome == CheckOutcome.Error
@@ -332,22 +361,24 @@ internal static class SpecEvaluator
             outcome,
             failures,
             [.. left.Errors, .. right.Errors],
-            left.IsComplete && right.IsComplete);
+            left.IsComplete && right.IsComplete,
+            outcome == CheckOutcome.Passed ? [.. left.Matches, .. right.Matches] : []);
     }
 
     private static NodeCheck CheckOr<T>(
         OrNode<T> or,
         T candidate,
         DiagnosticMode mode,
-        string nodePath)
+        string nodePath,
+        bool explainMatch)
     {
-        var left = CheckNode(or.Left, candidate, mode, $"{nodePath}.left");
+        var left = CheckNode(or.Left, candidate, mode, $"{nodePath}.left", explainMatch);
         if (mode == DiagnosticMode.ShortCircuit && left.Outcome == CheckOutcome.Passed)
         {
             return left with { IsComplete = false };
         }
 
-        var right = CheckNode(or.Right, candidate, mode, $"{nodePath}.right");
+        var right = CheckNode(or.Right, candidate, mode, $"{nodePath}.right", explainMatch);
         var outcome = left.Outcome == CheckOutcome.Passed || right.Outcome == CheckOutcome.Passed
             ? CheckOutcome.Passed
             : left.Outcome == CheckOutcome.Error || right.Outcome == CheckOutcome.Error
@@ -357,7 +388,7 @@ internal static class SpecEvaluator
         IReadOnlyList<RuleFailure> failures = outcome == CheckOutcome.Failed
             ? [new RuleFailure(
                 RuleFailureKind.Alternatives,
-                "spec.or",
+                Spec.AlternativesRuleId,
                 "Any alternative",
                 "None of the alternatives matched.",
                 null,
@@ -367,11 +398,13 @@ internal static class SpecEvaluator
                 [.. left.Failures, .. right.Failures])]
             : [];
 
+        // A failed alternative never contributes matches, so this keeps only the ones that passed.
         return new NodeCheck(
             outcome,
             failures,
             [.. left.Errors, .. right.Errors],
-            left.IsComplete && right.IsComplete);
+            left.IsComplete && right.IsComplete,
+            outcome == CheckOutcome.Passed ? [.. left.Matches, .. right.Matches] : []);
     }
 
     private static NodeCheck CheckNot<T>(
@@ -380,31 +413,54 @@ internal static class SpecEvaluator
         DiagnosticMode mode,
         string nodePath)
     {
-        var child = CheckNode(not.Child, candidate, mode, $"{nodePath}.not");
+        var child = CheckNode(not.Child, candidate, mode, $"{nodePath}.not", explainMatch: true);
         return child.Outcome switch
         {
             CheckOutcome.Passed => new NodeCheck(
                 CheckOutcome.Failed,
                 [new RuleFailure(
                     RuleFailureKind.Negation,
-                    "spec.not",
+                    Spec.NegationRuleId,
                     "Not",
                     "Expected the rule not to match.",
                     null,
                     null,
                     nodePath,
                     EmptyDiagnosticContext.Value,
-                    [])],
+                    child.Matches)],
                 child.Errors,
-                child.IsComplete),
+                child.IsComplete,
+                []),
             CheckOutcome.Failed => new NodeCheck(
                 CheckOutcome.Passed,
                 [],
                 child.Errors,
-                child.IsComplete),
+                child.IsComplete,
+                child.Failures),
             _ => child
         };
     }
+
+    // The failure code and message describe the rule not matching, so they are not reused here.
+    private static RuleFailure Matched(
+        RuleDescriptor metadata,
+        string nodePath,
+        IReadOnlyList<RuleFailure>? causes = null) => new(
+            RuleFailureKind.Matched,
+            metadata.Id,
+            metadata.Name,
+            $"{metadata.Name} matched.",
+            null,
+            metadata.Path,
+            nodePath,
+            metadata.Context,
+            causes ?? []);
+
+    private static readonly RuleDescriptor AlwaysDescriptor =
+        new(Spec.AlwaysRuleId, "Always", null, null, null);
+
+    private static readonly RuleDescriptor NeverDescriptor =
+        new(Spec.NeverRuleId, "Never", "The rule never matches.", null, null);
 
     private static RuleFailure Failure(
         RuleFailureKind kind,
@@ -443,15 +499,19 @@ internal static class SpecEvaluator
         CheckOutcome Outcome,
         IReadOnlyList<RuleFailure> Failures,
         IReadOnlyList<EvaluationError> Errors,
-        bool IsComplete)
+        bool IsComplete,
+        IReadOnlyList<RuleFailure> Matches)
     {
-        public static NodeCheck Passed { get; } = new(CheckOutcome.Passed, [], [], true);
+        public static NodeCheck Passed { get; } = new(CheckOutcome.Passed, [], [], true, []);
+
+        public static NodeCheck PassedBecause(RuleFailure match) =>
+            new(CheckOutcome.Passed, [], [], true, [match]);
 
         public static NodeCheck Failed(RuleFailure failure) =>
-            new(CheckOutcome.Failed, [failure], [], true);
+            new(CheckOutcome.Failed, [failure], [], true, []);
 
         public static NodeCheck Error(EvaluationError error) =>
-            new(CheckOutcome.Error, [], [error], true);
+            new(CheckOutcome.Error, [], [error], true, []);
     }
 
     private static class EmptyDiagnosticContext
