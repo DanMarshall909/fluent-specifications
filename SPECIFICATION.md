@@ -574,6 +574,17 @@ Each error MUST contain the applicable rule ID and node path. An in-memory error
 MAY retain the exception object for programmatic inspection, but default text
 rendering MUST redact exception data that may contain candidate values.
 
+The contents of a `CheckResult` MUST agree with its outcome:
+
+- `Passed` has no failures;
+- `Failed` has at least one failure; and
+- `Error` has at least one evaluation error and no failures.
+
+Any outcome MAY carry evaluation errors. A `CheckResult`, `RuleFailure`, or
+`EvaluationError` MUST NOT hold an undefined enum value, a null required member,
+or a null collection element. Constructing one that breaks these rules, including
+through an initializer or a `with` expression, MUST throw `ArgumentException`.
+
 ### 11.3 Complete diagnostics
 
 Leaf rules are required to be pure. The default `Complete` diagnostic mode MUST
@@ -637,7 +648,8 @@ non-null context values are `JsonElement` values.
 
 Deserializing a `CheckResult`, `RuleFailure`, `EvaluationError`, or
 `TranslationError` MUST throw `JsonException` when a required member is missing,
-null, or of the wrong type, or when a collection contains null. Only
+null, or of the wrong type, when a collection contains null, when an enum value is
+undefined, or when the outcome contradicts the contents (section 11.2). Only
 `RuleFailure.Code`, `RuleFailure.Path`, and `TranslationError.RuleId` are
 optional.
 

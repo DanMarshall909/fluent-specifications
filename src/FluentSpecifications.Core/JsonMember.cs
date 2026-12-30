@@ -13,6 +13,12 @@ internal static class JsonMember
         where TValue : class =>
         value ?? throw new JsonException($"The JSON member '{member}' must not be null.");
 
+    public static TEnum Defined<TEnum>(TEnum value, string member)
+        where TEnum : struct, Enum =>
+        Enum.IsDefined(value)
+            ? value
+            : throw new JsonException($"The JSON member '{member}' has an undefined value.");
+
     public static string NotBlank(string? value, string member) =>
         string.IsNullOrWhiteSpace(value)
             ? throw new JsonException($"The JSON member '{member}' must not be null or blank.")

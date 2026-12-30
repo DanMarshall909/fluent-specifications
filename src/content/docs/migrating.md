@@ -27,6 +27,7 @@ unreleased development version 1.2.0. Keep all packages on the same version.
 | `EvaluationError` gains `ExceptionType` and `ExceptionMessage` | Update positional deconstruction |
 | `EvaluationError.Exception` is nullable and `null` after deserialization | Handle the missing exception, or use the two text members |
 | `CheckOutcome`, `DiagnosticMode`, `RuleFailureKind`, and `SearchSortDirection` serialize as names | Update readers that expect numbers; .NET readers still accept numbers |
+| `CheckResult` rejects an outcome that contradicts its failures and errors, and diagnostic records reject nulls and undefined enum values | Fix test doubles that build such results |
 | `EvaluationError.ToString()`, equality, and hash code omit the exception | Compare or log `Exception` explicitly where you need it |
 | The EF adapter refuses rules and sorts that call `IgnoreQueryFilters` with `ef-core-query-filter-bypass-refused` | Move that query into infrastructure |
 | The EF adapter refuses rules and sorts that get a query or sequence from a method or delegate with `ef-core-uninspectable-query-source-refused` | Call it first and capture the result. See [the EF Core guide](/docs/ef-core/#get-queries-and-sequences-before-defining-the-rule) |

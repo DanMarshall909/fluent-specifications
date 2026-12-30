@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FluentSpecifications;
@@ -49,29 +51,79 @@ public sealed record CheckOptions(DiagnosticMode Mode)
 /// Explains why a rule failed, or which rule matched beneath a failed negation.
 /// </summary>
 /// <remarks>
-/// Every member except <see cref="Code"/> and <see cref="Path"/> is required in JSON. Missing
-/// or null members are rejected with a <see cref="System.Text.Json.JsonException"/>.
+/// Every member except <see cref="Code"/> and <see cref="Path"/> is required. A null member, a
+/// null cause, or an undefined <see cref="Kind"/> is rejected with an
+/// <see cref="ArgumentException"/>, or with a <see cref="System.Text.Json.JsonException"/> when
+/// it comes from JSON.
 /// </remarks>
 public sealed record RuleFailure(
-    [property: JsonRequired] RuleFailureKind Kind,
-    [property: JsonRequired] string RuleId,
-    [property: JsonRequired] string Name,
-    [property: JsonRequired] string Message,
+    RuleFailureKind Kind,
+    string RuleId,
+    string Name,
+    string Message,
     string? Code,
     string? Path,
-    [property: JsonRequired] string NodePath,
-    [property: JsonRequired] IReadOnlyDictionary<string, object?> Context,
-    [property: JsonRequired] IReadOnlyList<RuleFailure> Causes) : IJsonOnDeserialized
+    string NodePath,
+    IReadOnlyDictionary<string, object?> Context,
+    IReadOnlyList<RuleFailure> Causes)
 {
-    void IJsonOnDeserialized.OnDeserialized()
+    /// <summary>
+    /// For serializers. It turns malformed input into a
+    /// <see cref="System.Text.Json.JsonException"/>.
+    /// </summary>
+    [JsonConstructor]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public RuleFailure(
+        string? ruleId,
+        RuleFailureKind kind,
+        string? name,
+        string? message,
+        string? code,
+        string? path,
+        string? nodePath,
+        IReadOnlyDictionary<string, object?>? context,
+        IReadOnlyList<RuleFailure>? causes)
+        : this(
+            JsonMember.Defined(kind, nameof(Kind)),
+            JsonMember.NotNull(ruleId, nameof(RuleId)),
+            JsonMember.NotNull(name, nameof(Name)),
+            JsonMember.NotNull(message, nameof(Message)),
+            code,
+            path,
+            JsonMember.NotNull(nodePath, nameof(NodePath)),
+            JsonMember.NotNull(context, nameof(Context)),
+            JsonMember.NoNulls(causes, nameof(Causes)))
     {
-        JsonMember.NotNull(RuleId, nameof(RuleId));
-        JsonMember.NotNull(Name, nameof(Name));
-        JsonMember.NotNull(Message, nameof(Message));
-        JsonMember.NotNull(NodePath, nameof(NodePath));
-        JsonMember.NotNull(Context, nameof(Context));
-        JsonMember.NoNulls(Causes, nameof(Causes));
     }
+
+    [JsonRequired]
+    public RuleFailureKind Kind { get; init => field = Member.Defined(value); } = Member.Defined(Kind);
+
+    [JsonRequired]
+    public string RuleId { get; init => field = Member.NotNull(value); } = Member.NotNull(RuleId);
+
+    [JsonRequired]
+    public string Name { get; init => field = Member.NotNull(value); } = Member.NotNull(Name);
+
+    [JsonRequired]
+    public string Message { get; init => field = Member.NotNull(value); } = Member.NotNull(Message);
+
+    [JsonRequired]
+    public string NodePath { get; init => field = Member.NotNull(value); } = Member.NotNull(NodePath);
+
+    [JsonRequired]
+    public IReadOnlyDictionary<string, object?> Context
+    {
+        get;
+        init => field = Member.NotNull(value);
+    } = Member.NotNull(Context);
+
+    [JsonRequired]
+    public IReadOnlyList<RuleFailure> Causes
+    {
+        get;
+        init => field = Member.NoNulls(value);
+    } = Member.NoNulls(Causes);
 }
 
 /// <summary>
@@ -86,17 +138,41 @@ public sealed record RuleFailure(
 /// so treat serialized results as sensitive.
 /// </param>
 /// <remarks>
-/// Errors are equal when these members are equal. All of them are required in JSON, and
-/// missing or null members are rejected with a <see cref="System.Text.Json.JsonException"/>.
+/// Errors are equal when these members are equal. All of them are required: a null is rejected
+/// with an <see cref="ArgumentException"/>, or with a
+/// <see cref="System.Text.Json.JsonException"/> when it comes from JSON.
 /// </remarks>
-[method: JsonConstructor]
 public sealed record EvaluationError(
-    [property: JsonRequired] string RuleId,
-    [property: JsonRequired] string Name,
-    [property: JsonRequired] string NodePath,
-    [property: JsonRequired] string ExceptionType,
-    [property: JsonRequired] string ExceptionMessage) : IJsonOnDeserialized
+    string RuleId,
+    string Name,
+    string NodePath,
+    string ExceptionType,
+    string ExceptionMessage)
 {
+    /// <summary>
+    /// For serializers. It turns malformed input into a
+    /// <see cref="System.Text.Json.JsonException"/>. The exception is never in the JSON; the
+    /// parameter only distinguishes this constructor from the others.
+    /// </summary>
+    [JsonConstructor]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public EvaluationError(
+        Exception? exception,
+        string? ruleId,
+        string? name,
+        string? nodePath,
+        string? exceptionType,
+        string? exceptionMessage)
+        : this(
+            JsonMember.NotNull(ruleId, nameof(RuleId)),
+            JsonMember.NotNull(name, nameof(Name)),
+            JsonMember.NotNull(nodePath, nameof(NodePath)),
+            JsonMember.NotNull(exceptionType, nameof(ExceptionType)),
+            JsonMember.NotNull(exceptionMessage, nameof(ExceptionMessage)))
+    {
+        Exception = exception;
+    }
+
     /// <summary>
     /// Creates an error for an exception caught in this process.
     /// </summary>
@@ -106,10 +182,33 @@ public sealed record EvaluationError(
             name,
             nodePath,
             TypeName(exception),
-            exception.Message)
+            exception.Message ?? string.Empty)
     {
         Exception = exception;
     }
+
+    [JsonRequired]
+    public string RuleId { get; init => field = Member.NotNull(value); } = Member.NotNull(RuleId);
+
+    [JsonRequired]
+    public string Name { get; init => field = Member.NotNull(value); } = Member.NotNull(Name);
+
+    [JsonRequired]
+    public string NodePath { get; init => field = Member.NotNull(value); } = Member.NotNull(NodePath);
+
+    [JsonRequired]
+    public string ExceptionType
+    {
+        get;
+        init => field = Member.NotNull(value);
+    } = Member.NotNull(ExceptionType);
+
+    [JsonRequired]
+    public string ExceptionMessage
+    {
+        get;
+        init => field = Member.NotNull(value);
+    } = Member.NotNull(ExceptionMessage);
 
     /// <summary>
     /// The exception itself, or <see langword="null"/> when the error was deserialized.
@@ -131,15 +230,6 @@ public sealed record EvaluationError(
     public override int GetHashCode() =>
         HashCode.Combine(RuleId, Name, NodePath, ExceptionType, ExceptionMessage);
 
-    void IJsonOnDeserialized.OnDeserialized()
-    {
-        JsonMember.NotNull(RuleId, nameof(RuleId));
-        JsonMember.NotNull(Name, nameof(Name));
-        JsonMember.NotNull(NodePath, nameof(NodePath));
-        JsonMember.NotNull(ExceptionType, nameof(ExceptionType));
-        JsonMember.NotNull(ExceptionMessage, nameof(ExceptionMessage));
-    }
-
     private static string TypeName(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
@@ -159,25 +249,34 @@ public sealed record EvaluationError(
 /// The structured result of a diagnostic check. It round-trips through System.Text.Json.
 /// </summary>
 /// <remarks>
-/// Every member except <see cref="Passed"/> is required in JSON. Missing or null members are
-/// rejected with a <see cref="System.Text.Json.JsonException"/>.
+/// The outcome always agrees with the contents: a passed result has no failures, a failed result
+/// has at least one, and an error result has at least one error and no failures. Evaluation errors
+/// can accompany any outcome. Anything else, and any null, is rejected with an
+/// <see cref="ArgumentException"/>, or with a <see cref="System.Text.Json.JsonException"/> when it
+/// comes from JSON. Every member except <see cref="Passed"/> is required in JSON.
 /// </remarks>
 public sealed class CheckResult
 {
+    private readonly CheckOutcome _outcome;
+    private readonly IReadOnlyList<RuleFailure> _failures;
+    private readonly IReadOnlyList<EvaluationError> _errors;
+
     /// <summary>
     /// Creates a result. Applications normally get one from <see cref="Spec{T}.Check"/>;
     /// this constructor exists for test doubles.
     /// </summary>
+    /// <exception cref="ArgumentException">The outcome contradicts the contents.</exception>
     public CheckResult(
         CheckOutcome outcome,
         IReadOnlyList<RuleFailure> failures,
         IReadOnlyList<EvaluationError> errors,
         bool isComplete)
     {
-        Outcome = outcome;
-        Failures = failures;
-        Errors = errors;
+        _outcome = outcome;
+        _failures = Snapshot(failures);
+        _errors = Snapshot(errors);
         IsComplete = isComplete;
+        RequireConsistency();
     }
 
     /// <summary>
@@ -192,40 +291,88 @@ public sealed class CheckResult
         IReadOnlyList<RuleFailure>? failures,
         IReadOnlyList<EvaluationError>? errors)
         : this(
-            outcome,
-            JsonMember.NoNulls(failures, nameof(Failures)),
-            JsonMember.NoNulls(errors, nameof(Errors)),
+            Consistent(
+                outcome,
+                JsonMember.NoNulls(failures, nameof(Failures)),
+                JsonMember.NoNulls(errors, nameof(Errors))),
+            failures!,
+            errors!,
             isComplete)
     {
     }
 
     // Required members need setters that a source-generated serializer context can see.
     [JsonRequired]
-    public CheckOutcome Outcome { get; init; }
+    public CheckOutcome Outcome
+    {
+        get => _outcome;
+        init
+        {
+            _outcome = value;
+            RequireConsistency();
+        }
+    }
 
     public bool Passed => Outcome == CheckOutcome.Passed;
 
     [JsonRequired]
     public IReadOnlyList<RuleFailure> Failures
     {
-        get;
-        init => field = Snapshot(value);
+        get => _failures;
+        init
+        {
+            _failures = Snapshot(value);
+            RequireConsistency();
+        }
     }
 
     [JsonRequired]
     public IReadOnlyList<EvaluationError> Errors
     {
-        get;
-        init => field = Snapshot(value);
+        get => _errors;
+        init
+        {
+            _errors = Snapshot(value);
+            RequireConsistency();
+        }
     }
 
     [JsonRequired]
     public bool IsComplete { get; init; }
 
-    private static IReadOnlyList<TItem> Snapshot<TItem>(IReadOnlyList<TItem> items)
+    private void RequireConsistency()
     {
-        ArgumentNullException.ThrowIfNull(items);
-        return Array.AsReadOnly(items.ToArray());
+        if (Inconsistency(_outcome, _failures.Count, _errors.Count) is { } problem)
+        {
+            throw new ArgumentException(problem);
+        }
+    }
+
+    private static CheckOutcome Consistent(
+        CheckOutcome outcome,
+        IReadOnlyList<RuleFailure> failures,
+        IReadOnlyList<EvaluationError> errors) =>
+        Inconsistency(outcome, failures.Count, errors.Count) is { } problem
+            ? throw new JsonException(problem)
+            : outcome;
+
+    private static string? Inconsistency(CheckOutcome outcome, int failures, int errors) => outcome switch
+    {
+        CheckOutcome.Passed when failures > 0 => "A passed result cannot have failures.",
+        CheckOutcome.Failed when failures == 0 => "A failed result needs at least one failure.",
+        CheckOutcome.Error when errors == 0 => "An error result needs at least one evaluation error.",
+        CheckOutcome.Error when failures > 0 => "An error result cannot have failures.",
+        CheckOutcome.Passed or CheckOutcome.Failed or CheckOutcome.Error => null,
+        _ => $"The value of '{nameof(Outcome)}' is not a defined outcome."
+    };
+
+    private static IReadOnlyList<TItem> Snapshot<TItem>(
+        IReadOnlyList<TItem> items,
+        [CallerArgumentExpression(nameof(items))] string member = "")
+        where TItem : class
+    {
+        ArgumentNullException.ThrowIfNull(items, member);
+        return Array.AsReadOnly(Member.NoNulls(items.ToArray(), member));
     }
 }
 
