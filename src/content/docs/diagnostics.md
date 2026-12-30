@@ -191,11 +191,16 @@ public void A_result_with_errors_nested_causes_context_and_negation_round_trips(
 - An error carries `ExceptionType` and `ExceptionMessage`. The `Exception` object
   is available only in the process that ran the check and is `null` afterwards.
 - `ExceptionMessage` can contain candidate values. Treat serialized results that
-  contain errors as sensitive, or remove the errors before sending them.
+  contain errors as sensitive, or replace the message in each error before sending
+  them. An `Error` result cannot have its errors removed.
 - Two errors are equal when their data is equal; `Exception` is not compared. An
   error therefore equals its deserialized copy.
 - JSON with a missing, null, or wrongly typed member throws `JsonException`. Only a
   failure's `Code` and `Path` may be absent.
+- An undefined enum value, or an outcome that contradicts the contents, also throws:
+  a passed result has no failures, a failed one has at least one, and an error result
+  has at least one error and no failures. The constructors apply the same rules with
+  `ArgumentException`.
 - A failure up to 30 named rules deep fits the serializer's default depth of 64.
   Beyond that, serialization throws. Set a larger `JsonSerializerOptions.MaxDepth`
   on both sides. Long `Or` chains are one group and do not add depth.
