@@ -16,6 +16,7 @@ const requiredPages = [
   'testing.md',
   'reference.md',
   'prior-art.md',
+  'migrating.md',
 ];
 
 function read(relativePath) {

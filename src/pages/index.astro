@@ -13,7 +13,7 @@ const priorityShippingPage = snippets[heroSymbol];
   <section class="hero">
     <div class="site-shell hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Specifications for modern C# · zero third-party dependencies</p>
+        <p class="eyebrow">Specifications for C# 15 and .NET 11 · zero third-party dependencies</p>
         <h1>Business rules that read like business rules.</h1>
         <p class="hero-lead">
           Compose named rules with terse, discoverable syntax—then evaluate them
@@ -24,7 +24,7 @@ const priorityShippingPage = snippets[heroSymbol];
           <a class="button button-secondary" href="/docs/testing/">See the tests</a>
         </div>
         <div class="package-callout" aria-label="NuGet installation command">
-          <span>NuGet · latest</span>
+          <span>NuGet · 2.0.0 · <a href="/docs/migrating/">migrating from 1.x</a></span>
           <code>dotnet add package DanMarshall.FluentSpecifications</code>
         </div>
       </div>
@@ -69,7 +69,7 @@ const priorityShippingPage = snippets[heroSymbol];
         <article>
           <span class="principle-number">02</span>
           <h3>One rule tree</h3>
-          <p>The same immutable specification supports fast matching, structured diagnostics, rendering, and translation.</p>
+          <p>The same immutable specification supports fast matching, explanations that name the failed rules and survive JSON, rendering, and translation.</p>
         </article>
         <article>
           <span class="principle-number">03</span>
@@ -89,7 +89,9 @@ const priorityShippingPage = snippets[heroSymbol];
       <div class="boundary-copy">
         <p>
           A specification stays Boolean. A separate immutable search can add
-          sorting and paging without leaking EF, `DbSet`, or `IQueryable`.
+          sorting and paging without leaking EF, `DbSet`, or `IQueryable`. The
+          EF adapter refuses rules that would switch off query filters, and an
+          in-memory repository serves fast tests.
         </p>
         <a class="text-link" href="/docs/repositories/">Use the repository extension <span aria-hidden="true">→</span></a>
       </div>

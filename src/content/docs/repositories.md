@@ -17,10 +17,10 @@ infrastructure concerns.
 ## Availability
 
 The repository contract is published separately from the starter package,
-beginning with the coordinated 1.2.0 package suite:
+beginning with the coordinated 1.2.0 package suite. The current release is 2.0.0:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.Repositories --version 1.2.0
+dotnet add package DanMarshall.FluentSpecifications.Repositories --version 2.0.0
 ```
 
 `DanMarshall.FluentSpecifications.Repositories` depends only on
@@ -28,9 +28,8 @@ dotnet add package DanMarshall.FluentSpecifications.Repositories --version 1.2.0
 include the repository, expression, or EF Core extensions. This keeps a domain
 model that only needs `Spec<T>` free of persistence abstractions.
 
-The dependency supplies the core runtime. Add the starter package directly when
-the consuming project also needs its source generator; analyzer assets do not
-flow transitively through an extension package.
+The dependency supplies the core runtime, and its source generator also runs in
+projects that reference the starter only through this package.
 
 The contract uses the root `FluentSpecifications` namespace. Contributors
 working inside this repository can use the matching
@@ -125,11 +124,37 @@ The `where T : class` constraint belongs to the EF implementation, not the
 generic contract. Read the [EF Core guide](/docs/ef-core/) for null semantics,
 collations, navigations, provider limits, and database-level testing.
 
+## Use the in-memory repository
+
+`InMemoryReadRepository<T>` implements the whole contract over objects you
+already have, for fast tests and small data sets:
+
+```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.InMemoryOrders(System.Collections.Generic.IEnumerable{FluentSpecifications.Examples.OrderFulfilment.Order})"
+public static IReadRepository<Order> InMemoryOrders(IEnumerable<Order> orders) =>
+    new InMemoryReadRepository<Order>(orders);
+```
+
+Pass a sequence to copy it once, or a delegate to read the source on every
+operation.
+
+It is not equivalent to a database:
+
+- it applies no global query filters, so there is no tenant or soft-delete
+  restriction unless the source applies one;
+- rules and sorts run with CLR semantics, including comparisons a database would
+  refuse or treat differently, such as case-insensitive matching;
+- text sorts with the invariant culture, not a database collation, and nulls sort
+  first in ascending order; and
+- it returns the source objects themselves, not copies.
+
+Sorting by a field whose values cannot be compared fails with a
+`SpecificationTranslationException` and the code
+`in-memory-sort-field-not-comparable`.
+
 ## Implement another provider
 
 Any provider can implement `IReadRepository<T>` without referencing EF Core.
-The contract test suite proves this with an in-memory provider over a value
-type:
+The contract test suite runs the shipped in-memory provider over a value type:
 
 ```csharp symbol="M:FluentSpecifications.Repositories.Tests.RepositoryContractTests.A_non_ef_provider_can_implement_the_contract_for_value_types"
 [Fact]

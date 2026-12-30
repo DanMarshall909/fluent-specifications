@@ -45,6 +45,9 @@ public static class ShippingExamples
             CanShip.And(HighPriority.Or.ManualOverride),
             cancellationToken);
 
+    public static IReadRepository<Order> InMemoryOrders(IEnumerable<Order> orders) =>
+        new InMemoryReadRepository<Order>(orders);
+
     public static Task<Page<Order>> FindPriorityOrdersAsync(
         IReadRepository<Order> repository,
         CancellationToken cancellationToken = default) =>

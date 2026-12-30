@@ -2,7 +2,7 @@
 
 **Specifications for modern C#.**
 
-Fluent Specifications is a C# 14 implementation of the Specification Pattern
+Fluent Specifications is a C# 15 implementation of the Specification Pattern
 designed around terse domain language, structured explanations, and repository
 boundaries that do not leak `IQueryable`.
 
@@ -10,6 +10,10 @@ Read the polished documentation at
 [fluent-specifications.danmarshall.dev](https://fluent-specifications.danmarshall.dev).
 
 ## Install
+
+Version 2.0.0 requires .NET 11 (C# 15), and the EF Core package requires EF
+Core 11. Coming from 1.x? Read the
+[migration guide](https://fluent-specifications.danmarshall.dev/docs/migrating/).
 
 ```shell
 dotnet add package DanMarshall.FluentSpecifications
@@ -19,24 +23,22 @@ One package installs the `Spec<T>` and provider-neutral search runtime plus the
 source generator that produces fluent rules plus opt-in fields, search phrases,
 and domain properties such as `order.CanShip`.
 
-Version 1.2.0 adds optional packages without making them dependencies of the
-starter package. Install the generic read boundary when application code should
+Optional packages add to the starter without becoming its dependencies. Install the generic read boundary when application code should
 depend on a provider-neutral repository:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.Repositories --version 1.2.0
+dotnet add package DanMarshall.FluentSpecifications.Repositories --version 2.0.0
 ```
 
-For an EF Core implementation, reference the starter package directly so its
-source generator runs, then add the infrastructure package:
+For an EF Core implementation, add the infrastructure package:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications --version 1.2.0
-dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 1.2.0
+dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 2.0.0
 ```
 
-The EF package brings the repository contract and expression translator as
-normal package dependencies. Custom provider authors can reference
+The EF package brings the starter package, repository contract, and expression
+translator as normal package dependencies. The source generator comes with the
+starter package and also runs in projects that reference it only indirectly. Custom provider authors can reference
 `DanMarshall.FluentSpecifications.Expressions` directly when they need the
 parameter-rebound expression plan without EF Core.
 
@@ -127,7 +129,19 @@ implement the same contract without referencing EF.
 The EF implementation preflights translation and materializes `List`, `Page`,
 `Any`, or `Count` operations. Unsupported filters or sorts produce structured
 translation errors before a `SELECT`; they never trigger implicit client-side
-filtering. Its public API does not accept or return `IQueryable`.
+filtering. A rule or sort that calls `IgnoreQueryFilters` is refused, so a rule
+cannot switch off tenant isolation. Its public API does not accept or return
+`IQueryable`.
+
+The repository package also ships `InMemoryReadRepository<T>` for fast tests
+and small data sets. It is not database-equivalent: it applies no query filters
+and uses CLR comparison semantics.
+
+## Explanations that cross a process boundary
+
+`Check` returns a `CheckResult` that round-trips through `System.Text.Json` with
+default options. A failed negation names the rules that matched, so a refusal
+can be reported as stable rule IDs.
 
 Read the [repository guide](https://fluent-specifications.danmarshall.dev/docs/repositories/)
 for contract semantics and alternative-provider guidance. The
@@ -139,12 +153,12 @@ limitations, and the limits of SQLite-based testing.
 
 - `FluentSpecifications.Core` — immutable rule tree, evaluation, diagnostics,
   traversal, and translation contracts.
-- `FluentSpecifications.Generators` — C# 14 connector and domain extension
+- `FluentSpecifications.Generators` — connector and domain extension
   properties plus compile-time diagnostics.
 - `FluentSpecifications.Expressions` — parameter-rebound expression plans
   without `InvocationExpression`.
 - `FluentSpecifications.Repositories` — optional provider-neutral
-  `IReadRepository<T>` contract.
+  `IReadRepository<T>` contract and in-memory implementation.
 - `FluentSpecifications.EntityFrameworkCore` — relational translation
   preflight and an `EntityFrameworkRepository<T>` implementation for
   infrastructure.
@@ -203,9 +217,12 @@ Run the complete .NET suite with `dotnet test FluentSpecifications.slnx
 snippet freshness, Markdown contracts, the production Astro build, metadata,
 custom-domain artifacts, and internal links.
 
+Release scripts are bash (`eng/*.sh`, `publish.sh`), with PowerShell wrappers of
+the same names. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 `DanMarshall.FluentSpecifications` 1.x is the public starter package. Releases
 begin at 1.0.0; the repository, expressions, and EF Core packages join the
-coordinated suite at 1.2.0. Maintainers select the next version explicitly in
+coordinated suite at 1.2.0. Version 2.0.0 requires .NET 11. Maintainers select the next version explicitly in
 each packable project, and the pack script rejects a mismatch before producing
 artifacts. CI reads the exact effective `PackageVersion` rather than deriving a
 version from Git history.

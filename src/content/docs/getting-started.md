@@ -10,7 +10,7 @@ to name, combine, run, and explain without becoming a query object.
 
 ## Install
 
-Install the .NET 10 SDK, open a terminal in the directory containing your
+Version 2.0 requires .NET 11 and C# 15. Install the .NET 11 SDK, open a terminal in the directory containing your
 project file, and run:
 
 ```shell
@@ -18,8 +18,8 @@ dotnet add package DanMarshall.FluentSpecifications
 ```
 
 That adds the latest stable `DanMarshall.FluentSpecifications` release to the
-project. Pin `--version 1.0.0` when you specifically need the initial release.
-If you edit project files directly, the equivalent is a `PackageReference`
+project. Pin `--version 1.2.0` if the project must stay on .NET 10, and read the
+[migration guide](/docs/migrating/) before moving from 1.x. If you edit project files directly, the equivalent is a `PackageReference`
 with that ID and version. Add `using FluentSpecifications;` (or a global
 using), then create a `public static partial` rule catalog marked with
 `[SpecificationSet<T>]` as shown below. The first build runs the included source

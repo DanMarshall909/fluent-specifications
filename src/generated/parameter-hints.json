@@ -1,4 +1,40 @@
 {
+  "M:FluentSpecifications.Core.Tests.CheckResultSerializationTests.A_result_with_errors_nested_causes_context_and_negation_round_trips": [
+    {
+      "offset": 114,
+      "name": "right"
+    },
+    {
+      "offset": 128,
+      "name": "id"
+    },
+    {
+      "offset": 145,
+      "name": "name"
+    },
+    {
+      "offset": 163,
+      "name": "right"
+    },
+    {
+      "offset": 202,
+      "name": "candidate"
+    },
+    {
+      "offset": 271,
+      "name": "value"
+    },
+    {
+      "offset": 396,
+      "name": "value"
+    }
+  ],
+  "M:FluentSpecifications.Core.Tests.CheckResultSerializationTests.The_original_exception_stays_available_in_process_and_out_of_the_text": [
+    {
+      "offset": 136,
+      "name": "candidate"
+    }
+  ],
   "M:FluentSpecifications.Core.Tests.CompositionTests.Matches_short_circuits_and_from_left_to_right": [
     {
       "offset": 128,
@@ -114,6 +150,16 @@
     },
     {
       "offset": 211,
+      "name": "candidate"
+    }
+  ],
+  "M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause": [
+    {
+      "offset": 107,
+      "name": "right"
+    },
+    {
+      "offset": 147,
       "name": "candidate"
     }
   ],
@@ -252,6 +298,50 @@
       "name": "search"
     }
   ],
+  "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_ignores_query_filters_is_refused_before_any_command(System.String)": [
+    {
+      "offset": 315,
+      "name": "id"
+    },
+    {
+      "offset": 329,
+      "name": "name"
+    },
+    {
+      "offset": 339,
+      "name": "predicate"
+    },
+    {
+      "offset": 353,
+      "name": "context"
+    },
+    {
+      "offset": 520,
+      "name": "specification"
+    }
+  ],
+  "M:FluentSpecifications.EntityFrameworkCore.Tests.TranslationCauseTests.An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_EF_reason": [
+    {
+      "offset": 205,
+      "name": "options"
+    },
+    {
+      "offset": 433,
+      "name": "specification"
+    },
+    {
+      "offset": 455,
+      "name": "id"
+    },
+    {
+      "offset": 471,
+      "name": "name"
+    },
+    {
+      "offset": 478,
+      "name": "predicate"
+    }
+  ],
   "M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.WorthAtLeast(System.Int32)": [
     {
       "offset": 92,
@@ -282,6 +372,12 @@
     {
       "offset": 190,
       "name": "specification"
+    }
+  ],
+  "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.InMemoryOrders(System.Collections.Generic.IEnumerable{FluentSpecifications.Examples.OrderFulfilment.Order})": [
+    {
+      "offset": 120,
+      "name": "candidates"
     }
   ],
   "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:request": [
@@ -352,6 +448,17 @@
     }
   ],
   "M:FluentSpecifications.Generator.IntegrationTests.GeneratedDslTests.Zero_argument_rules_compose_without_parentheses": [],
+  "M:FluentSpecifications.Generator.IntegrationTests.RuleCachingTests.A_rule_property_that_reads_ambient_state_is_frozen_at_first_connector_use": [],
+  "M:FluentSpecifications.Generator.IntegrationTests.RuleCachingTests.A_value_passed_as_an_argument_is_read_every_time": [
+    {
+      "offset": 153,
+      "name": "tenant"
+    },
+    {
+      "offset": 211,
+      "name": "tenant"
+    }
+  ],
   "M:FluentSpecifications.Generators.Tests.GeneratorDiagnosticTests.Unsupported_rule_shapes_are_reported_instead_of_silently_disappearing": [
     {
       "offset": 1008,

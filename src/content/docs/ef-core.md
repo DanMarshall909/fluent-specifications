@@ -13,13 +13,12 @@ not receive deferred queries, provider expressions, or EF configuration.
 
 The [repository extension guide](/docs/repositories/) defines the
 provider-neutral `IReadRepository<T>` contract and its materialization
-semantics. Install the starter directly for its source generator and add the EF
-infrastructure package; the latter brings the repository and expression
-extensions transitively:
+semantics. Add the EF
+infrastructure package when using EF Core 11; it brings the starter, repository,
+and expression packages transitively:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications --version 1.2.0
-dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 1.2.0
+dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 2.0.0
 ```
 
 EF Core then supplies one implementation for mapped reference types:
@@ -101,6 +100,44 @@ public void Public_ef_adapter_api_never_returns_or_accepts_iqueryable()
 }
 ```
 
+The provider's exception is kept in `TranslationError.Exception` and as the
+inner exception of `SpecificationTranslationException`. It can name expressions
+and model details, so it is never serialized with the error.
+
+When the set itself cannot be queried, no rule is blamed:
+
+```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TranslationCauseTests.An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_EF_reason"
+[Fact]
+public async Task An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_EF_reason()
+{
+    await using var connection = await OpenAsync();
+    await using var context = new FilteredDbContext(Options<FilteredDbContext>(connection));
+    var repository = new EntityFrameworkRepository<Unmapped>(context);
+
+    var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
+        repository.ListAsync(Spec.Define<Unmapped>("unmapped.any", "Any", item => item.Id > 0)));
+
+    var error = Assert.Single(exception.Errors);
+    Assert.Equal(EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable, error.Code);
+    Assert.Null(error.RuleId);
+    Assert.Equal("$", error.NodePath);
+    Assert.Contains("not included in the model", error.Exception!.Message, StringComparison.Ordinal);
+    Assert.Same(error.Exception, exception.InnerException);
+}
+```
+
+| Code | Meaning |
+| --- | --- |
+| `ef-core-provider-not-relational` | The context does not use a relational provider |
+| `ef-core-entity-set-unqueryable` | The entity is unmapped or its global filter cannot be translated |
+| `ef-core-translation-failed` | One rule cannot be translated |
+| `ef-core-composition-translation-failed` | Each rule translates but the composition does not |
+| `ef-core-sort-translation-failed` | One sort field cannot be translated |
+| `ef-core-search-translation-failed` | The complete search cannot be translated |
+| `ef-core-query-filter-bypass-refused` | A rule or sort calls `IgnoreQueryFilters` |
+
+The codes are constants on `EntityFrameworkTranslationErrorCodes`.
+
 ## In-memory success is not translation proof
 
 A domain method or a `StringComparison` overload can work perfectly through
@@ -171,6 +208,41 @@ mentioned it, and that list materialization is no-tracking.
 `Always<T>()` means the specification adds no restriction. It does not bypass
 tenant, soft-delete, or other EF model filters. Repositories should never rely
 on a specification to neutralize those safety boundaries.
+
+One `IgnoreQueryFilters` call anywhere in an EF Core query removes the filters
+from the whole query. The adapter therefore refuses, before any command, a rule
+or sort that brings one in: written inline, inside a captured query or
+expression, behind a property or method that returns a query, or with named
+filter keys:
+
+```csharp symbol="M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_ignores_query_filters_is_refused_before_any_command(System.String)"
+[Theory]
+[MemberData(nameof(BypassRoutes))]
+public async Task A_rule_that_ignores_query_filters_is_refused_before_any_command(string route)
+{
+    await using var database = await TenantDatabase.CreateAsync();
+    var repository = new EntityFrameworkRepository<Account>(database.Context);
+    var rule = Spec.Define(BypassRuleId, "Bypass", Bypass(route, database.Context));
+    database.Commands.Reset();
+
+    var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
+        repository.ListAsync(rule));
+
+    var error = Assert.Single(exception.Errors);
+    Assert.Equal(EntityFrameworkTranslationErrorCodes.QueryFilterBypass, error.Code);
+    Assert.Equal(BypassRuleId, error.RuleId);
+    Assert.Equal("$", error.NodePath);
+    Assert.Equal(0, database.Commands.ReaderExecutions);
+}
+```
+
+This applies to every named filter, including ones such as soft delete. Code
+that must ignore a filter belongs in infrastructure, outside the repository.
+
+The check covers `IgnoreQueryFilters`. It does not sandbox rules: a rule runs
+your code, and raw SQL inside a subquery, such as `Database.SqlQueryRaw`, can
+read rows that filters would hide in order to decide which visible rows match.
+Do not build rules from untrusted input.
 
 ## Provider limits are real
 

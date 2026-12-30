@@ -136,7 +136,8 @@ public void Unsupported_rule_shapes_are_reported_instead_of_silently_disappearin
 ```
 
 The source generator also diagnoses invalid catalogs, exposed names that hide
-instance members, and projects that do not use C# 14.
+instance members, and projects whose language version is older than C# 14 (the
+first with extension properties).
 
 ## Keep predicates boring
 
@@ -151,3 +152,37 @@ Specification predicates should be deterministic and free of I/O. Avoid:
 Async rules are a separate abstraction. A synchronous Boolean expression is
 what makes one rule tree usable for memory, diagnostics, and provider
 translation.
+
+### Rule properties are built once
+
+The generated connectors build each zero-argument rule once and reuse it. A
+property that reads ambient state, such as the current tenant or time, while it
+builds its expression keeps the first value it saw on every connector, while a
+direct call to the property sees the current one. Nothing reports this, so never
+read ambient state in a rule property. Make the value a parameter instead:
+
+```csharp symbol="M:FluentSpecifications.Generator.IntegrationTests.RuleCachingTests.A_rule_property_that_reads_ambient_state_is_frozen_at_first_connector_use"
+[Fact]
+public void A_rule_property_that_reads_ambient_state_is_frozen_at_first_connector_use()
+{
+    AmbientTenant.Current = 1;
+    var candidate = new Ticket(TenantId: 2);
+    Assert.False(Open.And.InCurrentTenant.Matches(candidate));
+
+    AmbientTenant.Current = 2;
+
+    Assert.True(InCurrentTenant.Matches(candidate));
+    Assert.False(Open.And.InCurrentTenant.Matches(candidate));
+}
+```
+
+```csharp symbol="M:FluentSpecifications.Generator.IntegrationTests.RuleCachingTests.A_value_passed_as_an_argument_is_read_every_time"
+[Fact]
+public void A_value_passed_as_an_argument_is_read_every_time()
+{
+    var candidate = new Ticket(TenantId: 2);
+
+    Assert.False(Open.And.InTenant(1).Matches(candidate));
+    Assert.True(Open.And.InTenant(2).Matches(candidate));
+}
+```

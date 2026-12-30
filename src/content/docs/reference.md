@@ -29,6 +29,7 @@ infrastructure translation without changing that meaning.
 | `Search<T>` | Immutable filter, ordering, and optional paging description |
 | `Page<T>` | Materialized results plus page and total metadata |
 | `IReadRepository<T>` | Optional provider-neutral materializing read contract |
+| `InMemoryReadRepository<T>` | The contract over objects in memory, without database semantics |
 
 The retained node kinds are `Always`, `Never`, `Leaf`, `Named`, `And`, `Or`, and
 `Not`. `AndNot`, `OrNot`, `AllOf`, and `AnyOf` are construction conveniences
@@ -57,9 +58,9 @@ values.
 | Project | Owns | Must not own |
 | --- | --- | --- |
 | `FluentSpecifications.Core` | Rule tree, immutable searches, generated-field descriptors, pages, evaluation, diagnostics, traversal contracts | EF or query-provider types |
-| `FluentSpecifications.Generators` | Catalog discovery and C# 14 rule, field, and search extension members | Runtime query execution |
+| `FluentSpecifications.Generators` | Catalog discovery and rule, field, and search extension members | Runtime query execution |
 | `FluentSpecifications.Expressions` | Parameter-rebound expression plans | `IQueryable` application |
-| `FluentSpecifications.Repositories` | Provider-neutral materializing read contract | Provider or deferred-query types |
+| `FluentSpecifications.Repositories` | Provider-neutral materializing read contract and in-memory implementation | Provider or deferred-query types |
 | `FluentSpecifications.EntityFrameworkCore` | Relational preflight and `IReadRepository<T>` implementation | Application repository policy |
 | `FluentSpecifications.Docs` | Roslyn symbol extraction and Markdown synchronization | Business-rule execution |
 
@@ -69,20 +70,21 @@ depends on that contract and supplies one implementation.
 
 ## NuGet packages
 
-The 1.2.0 suite publishes four coordinated packages:
+The 2.0.0 suite publishes four coordinated packages for .NET 11:
 
 | Package | Contents | Direct package dependencies |
 | --- | --- | --- |
 | `DanMarshall.FluentSpecifications` | Core runtime and source generator | None |
-| `DanMarshall.FluentSpecifications.Repositories` | Provider-neutral `IReadRepository<T>` contract | Starter package |
+| `DanMarshall.FluentSpecifications.Repositories` | `IReadRepository<T>` and `InMemoryReadRepository<T>` | Starter package |
 | `DanMarshall.FluentSpecifications.Expressions` | Parameter-rebound expression translator | Starter package |
 | `DanMarshall.FluentSpecifications.EntityFrameworkCore` | Relational executor and repository implementation | Starter, repository, expressions, and EF Core Relational |
 
 The starter package began at 1.0.0 and retains **zero third-party package
 dependencies**. The optional extensions join at 1.2.0 and do not become
 transitive dependencies of the starter. Installing the EF package brings the
-repository and expression assemblies plus Microsoft's relational EF runtime;
-install the starter directly as well when its source generator is required.
+repository and expression assemblies plus Microsoft's relational EF Core 11
+runtime. The starter's source generator runs in projects that reference it
+directly or through an extension.
 
 Maintainers select one coordinated SemVer explicitly in every packable project.
 The package-suite script reads each effective `PackageVersion`, rejects any
@@ -92,9 +94,12 @@ a new extension may begin at the current suite version.
 
 Publication is an explicitly dispatched GitHub Actions workflow whose requested
 version must match the projects. Before requesting a credential, it compares
-every package ID with NuGet.org. Idempotent retries allow recovery from a
-partially completed suite publication, while NuGet's immutable package versions
-still prevent an artifact from being replaced.
+every package ID with NuGet.org and fails if any selected version is already
+published.
+
+The version gate and pack steps are bash scripts, `Assert-NextPackageVersion.sh`
+and `Pack-PackageSuite.sh` in `eng/`, with PowerShell wrappers of the same
+names.
 
 Releases use NuGet.org Trusted Publishing. The publisher requests a short-lived
 OIDC credential immediately before pushing the packages, so no long-lived NuGet
@@ -113,13 +118,21 @@ API key is stored in the repository or its CI settings.
 Translation errors carry a stable code, node path, and rule ID when a specific
 leaf is responsible. They do not contain candidate values.
 
+The library's own failures use the rule IDs `spec.not`, `spec.or`,
+`spec.always`, and `spec.never`, exposed as constants on `Spec`.
+
+| Translation code | Reported by |
+| --- | --- |
+| `ef-core-*` | [The EF Core adapter](/docs/ef-core/#translation-is-checked-before-execution) |
+| `in-memory-sort-field-not-comparable` | `InMemoryReadRepository<T>` |
+
 ## Generator diagnostics
 
 | Code | Meaning |
 | --- | --- |
 | `FSPEC001` | The specification catalog shape is invalid |
 | `FSPEC002` | An exposed property would hide an instance member |
-| `FSPEC003` | Generated extension properties require C# 14 |
+| `FSPEC003` | Generated extension properties require C# 14 or later |
 | `FSPEC004` | A rule member shape cannot be represented safely |
 | `FSPEC005` | More than one catalog tries to generate inferred search language for an entity |
 | `FSPEC006` | An entity member would hide `Search`, `Rules`, or `Fields` |
@@ -155,7 +168,7 @@ materializing read surface already represented by specifications and searches.
 
 ## Current status
 
-The repository targets C# 14 and .NET 10. The coordinated 1.2.0 suite keeps the
+The repository targets C# 15 and .NET 11. The coordinated 2.0.0 suite keeps the
 starter dependency-free while making the repository contract, expression
 translator, and EF Core implementation independently installable. The
 checked-in specification and executable tests define its behavioral contract.

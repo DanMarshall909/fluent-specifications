@@ -1,0 +1,78 @@
+---
+title: Migrating from 1.x to 2.0
+description: Move to .NET 11 and account for the changes in failure shapes, translation errors, serialized results, and repository behaviour in version 2.0.
+order: 10
+section: Reference
+---
+
+## Requirements
+
+2.0.0 targets `net11.0` only and is built with C# 15. The EF Core package
+requires EF Core 11. Projects on .NET 10 or earlier should stay on 1.2.0. Move
+all four packages together.
+
+## Breaking changes
+
+| Change | What to do |
+| --- | --- |
+| Packages contain only `net11.0` assets; EF Core 11 is required | Upgrade the application, or stay on 1.2.0 |
+| A `spec.not` failure now has causes | Code that expects an empty list must read or ignore them |
+| `RuleFailureKind` gains `Matched` | Handle it in exhaustive switches |
+| `a.Or.b.Or.c` reports one `spec.or` group with three causes | Do not rely on nested groups or their node paths |
+| `EvaluationError` gains `ExceptionType` and `ExceptionMessage` | Update positional deconstruction |
+| `EvaluationError.Exception` is nullable and `null` after deserialization | Handle the missing exception, or use the two text members |
+| `CheckOutcome`, `DiagnosticMode`, `RuleFailureKind`, and `SearchSortDirection` serialize as names | Update readers that expect numbers; .NET readers still accept numbers |
+| `EvaluationError.ToString()` omits the exception | Log `Exception` explicitly where that is safe |
+| The EF adapter refuses rules and sorts that call `IgnoreQueryFilters` | Move that query into infrastructure |
+| Unmapped entities and untranslatable global filters report `ef-core-entity-set-unqueryable` | Update code that matches error codes |
+| `SpecificationTranslationException` has an inner exception | Check that logging it is acceptable |
+
+The starter package, rule definitions, composition syntax, searches, and the
+`IReadRepository<T>` contract are unchanged.
+
+## Negation
+
+In 1.x the negation failure said only that some rule was expected not to match.
+In 2.0 it names the rule:
+
+```csharp symbol="M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause"
+[Fact]
+public void Failed_negation_identifies_the_negated_rule_as_its_cause()
+{
+    var rule = Paid.AndNot(Archived);
+
+    var result = rule.Check(new Order(Paid: true, Archived: true));
+
+    var negation = Assert.Single(result.Failures);
+    Assert.Equal(Spec.NegationRuleId, negation.RuleId);
+    Assert.Equal(RuleFailureKind.Negation, negation.Kind);
+    var negated = Assert.Single(negation.Causes);
+    Assert.Equal(RuleFailureKind.Matched, negated.Kind);
+    Assert.Equal("order.archived", negated.RuleId);
+    Assert.Equal("Archived", negated.Name);
+    Assert.Equal("Archived matched.", negated.Message);
+    Assert.Equal("$.right.not", negated.NodePath);
+    Assert.Equal(ArchivedContextValue, negated.Context[ArchivedContextKey]);
+}
+```
+
+## Evaluation errors
+
+```csharp symbol="M:FluentSpecifications.Core.Tests.CheckResultSerializationTests.The_original_exception_stays_available_in_process_and_out_of_the_text"
+[Fact]
+public void The_original_exception_stays_available_in_process_and_out_of_the_text()
+{
+    var error = Assert.Single(Broken.Check(new Order()).Errors);
+
+    Assert.IsType<InvalidOperationException>(error.Exception);
+    Assert.Equal(ErrorMessage, error.ExceptionMessage);
+    Assert.DoesNotContain(ErrorMessage, error.ToString(), StringComparison.Ordinal);
+    Assert.DoesNotContain("TargetSite", JsonSerializer.Serialize(error), StringComparison.Ordinal);
+}
+```
+
+## Scripts
+
+Contributors: the release scripts are now bash, and the `.ps1` files forward to
+them. The parameters are unchanged. The wrappers need bash, which Git for
+Windows provides.
