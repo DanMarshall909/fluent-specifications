@@ -15,9 +15,9 @@ public enum MissingQueryFilterGuard
     Refuse,
 
     /// <summary>
-    /// Run, and only inspect rules and sorts for <c>IgnoreQueryFilters</c> beforehand. Inspection is
-    /// best effort: it refuses sources it cannot inspect, and code that answers differently when
-    /// EF Core runs it can still remove the query filters.
+    /// Run, and only inspect rules and sorts for <c>IgnoreQueryFilters</c> beforehand. Inspection
+    /// refuses sources it cannot see and gives EF Core the captured values it inspected, but it has to
+    /// predict what EF Core uses as a query. Only the guard checks the query that EF Core compiles.
     /// </summary>
     InspectRulesOnly
 }
