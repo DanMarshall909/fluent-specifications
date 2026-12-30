@@ -6,14 +6,25 @@ namespace FluentSpecifications.EntityFrameworkCore;
 public sealed class RelationalSpecExecutor<T>
     where T : class
 {
-    private readonly DbContext _context;
+    private readonly QueryFilterPolicy _filters;
     private readonly ISpecTranslator<T, Expression<Func<T, bool>>> _translator;
 
+    /// <summary>
+    /// Creates an executor for a context. It refuses a model with global query filters unless the
+    /// context has the query filter guard.
+    /// </summary>
     public RelationalSpecExecutor(DbContext context)
+        : this(context, QueryFilterPolicy.Default)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        _context = context;
-        _translator = new RelationalSpecTranslator<T>(context);
+    }
+
+    /// <summary>
+    /// Creates an executor and says what to do when the query filter guard is not registered.
+    /// </summary>
+    public RelationalSpecExecutor(DbContext context, MissingQueryFilterGuard whenGuardIsMissing)
+    {
+        _filters = new QueryFilterPolicy(context, whenGuardIsMissing);
+        _translator = new RelationalSpecTranslator<T>(context, _filters);
     }
 
     public async Task<IReadOnlyList<T>> ListAsync(
@@ -21,12 +32,8 @@ public sealed class RelationalSpecExecutor<T>
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var predicate = Prepare(specification);
-        return await _context.Set<T>()
-            .AsNoTracking()
-            .Where(predicate)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var query = Filter(specification);
+        return await Execute(() => query.ToListAsync(cancellationToken)).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<T>> ListAsync(
@@ -37,9 +44,7 @@ public sealed class RelationalSpecExecutor<T>
         ArgumentNullException.ThrowIfNull(search);
 
         var query = PrepareSearch(Filter(search.Specification), search);
-        return await query
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return await Execute(() => query.ToListAsync(cancellationToken)).ConfigureAwait(false);
     }
 
     public async Task<Page<T>> PageAsync(
@@ -51,8 +56,7 @@ public sealed class RelationalSpecExecutor<T>
 
         var filteredQuery = Filter(search.Specification);
         var pageQuery = PrepareSearch(filteredQuery, search);
-        var totalResults = await filteredQuery
-            .CountAsync(cancellationToken)
+        var totalResults = await Execute(() => filteredQuery.CountAsync(cancellationToken))
             .ConfigureAwait(false);
         if (totalResults == 0)
         {
@@ -63,8 +67,7 @@ public sealed class RelationalSpecExecutor<T>
                 totalResults);
         }
 
-        var results = await pageQuery
-            .ToListAsync(cancellationToken)
+        var results = await Execute(() => pageQuery.ToListAsync(cancellationToken))
             .ConfigureAwait(false);
         return new Page<T>(
             results,
@@ -79,7 +82,7 @@ public sealed class RelationalSpecExecutor<T>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var predicate = Prepare(specification);
-        return _context.Set<T>().AnyAsync(predicate, cancellationToken);
+        return Execute(() => _filters.Set<T>().AnyAsync(predicate, cancellationToken));
     }
 
     public Task<bool> AnyAsync(
@@ -88,7 +91,8 @@ public sealed class RelationalSpecExecutor<T>
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(search);
-        return Filter(search.Specification).AnyAsync(cancellationToken);
+        var query = Filter(search.Specification);
+        return Execute(() => query.AnyAsync(cancellationToken));
     }
 
     public Task<int> CountAsync(
@@ -97,7 +101,7 @@ public sealed class RelationalSpecExecutor<T>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var predicate = Prepare(specification);
-        return _context.Set<T>().CountAsync(predicate, cancellationToken);
+        return Execute(() => _filters.Set<T>().CountAsync(predicate, cancellationToken));
     }
 
     public Task<int> CountAsync(
@@ -106,12 +110,29 @@ public sealed class RelationalSpecExecutor<T>
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(search);
-        return Filter(search.Specification).CountAsync(cancellationToken);
+        var query = Filter(search.Specification);
+        return Execute(() => query.CountAsync(cancellationToken));
+    }
+
+    // EF Core evaluates the rule again for each execution, so the guard can refuse here a query that
+    // it accepted during preparation.
+    private static async Task<TResult> Execute<TResult>(Func<Task<TResult>> run)
+    {
+        try
+        {
+            return await run().ConfigureAwait(false);
+        }
+        catch (QueryFilterBypassException bypass)
+        {
+            return Preparation<TResult>.Failed(
+                [QueryFilterPolicy.Bypass("A rule or sort that changed after it was prepared", "$", cause: bypass)])
+                .GetPlanOrThrow();
+        }
     }
 
     private IQueryable<T> PrepareSearch(IQueryable<T> filtered, Search<T> search)
     {
-        RefuseQueryFilterBypass(search.Ordering);
+        InspectOrdering(search.Ordering);
         var ordered = ApplyOrdering(filtered, search.Ordering);
         var shaped = search.Paging is not null
             ? ordered.Skip(search.Paging.Offset).Take(search.Paging.Size)
@@ -122,12 +143,18 @@ public sealed class RelationalSpecExecutor<T>
             _ = shaped.ToQueryString();
             return shaped;
         }
-        catch (Exception exception) when (IsTranslationException(exception))
+        catch (Exception exception) when (TranslationFailure.Is(exception))
         {
             var errors = PreflightOrdering(filtered, search.Ordering);
             if (errors.Count > 0)
             {
                 return Preparation<IQueryable<T>>.Failed(errors).GetPlanOrThrow();
+            }
+
+            if (exception is QueryFilterBypassException bypass)
+            {
+                return Preparation<IQueryable<T>>.Failed(
+                    [QueryFilterPolicy.Bypass("The search", "$", cause: bypass)]).GetPlanOrThrow();
             }
 
             return Preparation<IQueryable<T>>.Failed(
@@ -143,17 +170,13 @@ public sealed class RelationalSpecExecutor<T>
         }
     }
 
-    private void RefuseQueryFilterBypass(IReadOnlyList<SearchSort<T>> ordering)
+    private void InspectOrdering(IReadOnlyList<SearchSort<T>> ordering)
     {
         var errors = new List<TranslationError>();
         for (var index = 0; index < ordering.Count; index++)
         {
             var field = ordering[index].Field;
-            if (QueryFilterGuard.Refuse(
-                _context,
-                field.Selector,
-                $"Sort field '{field.Name}'",
-                $"$.sort[{index}]") is { } error)
+            if (_filters.Inspect(field.Selector, Subject(field.Name), NodePath(index)) is { } error)
             {
                 errors.Add(error);
             }
@@ -168,7 +191,7 @@ public sealed class RelationalSpecExecutor<T>
     private IQueryable<T> Filter(Spec<T> specification)
     {
         var predicate = Prepare(specification);
-        return _context.Set<T>()
+        return _filters.Set<T>()
             .AsNoTracking()
             .Where(predicate);
     }
@@ -211,12 +234,19 @@ public sealed class RelationalSpecExecutor<T>
             {
                 _ = ApplyOrdering(filtered, [ordering[index]]).ToQueryString();
             }
-            catch (Exception exception) when (IsTranslationException(exception))
+            catch (QueryFilterBypassException bypass)
+            {
+                errors.Add(QueryFilterPolicy.Bypass(
+                    Subject(ordering[index].Field.Name),
+                    NodePath(index),
+                    cause: bypass));
+            }
+            catch (Exception exception) when (TranslationFailure.Is(exception))
             {
                 errors.Add(new TranslationError(
                     EntityFrameworkTranslationErrorCodes.SortTranslationFailed,
                     $"EF Core could not translate sort field '{ordering[index].Field.Name}'.",
-                    $"$.sort[{index}]")
+                    NodePath(index))
                 {
                     Exception = exception
                 });
@@ -226,8 +256,9 @@ public sealed class RelationalSpecExecutor<T>
         return errors;
     }
 
-    private static bool IsTranslationException(Exception exception) =>
-        exception is InvalidOperationException or NotSupportedException;
+    private static string Subject(string field) => $"Sort field '{field}'";
+
+    private static string NodePath(int sort) => $"$.sort[{sort}]";
 
     private Expression<Func<T, bool>> Prepare(Spec<T> specification)
     {

@@ -16,7 +16,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>2.0.0 requires .NET 11 and EF Core 11. Rules and sorts that call IgnoreQueryFilters, or that get a query or sequence from a method or delegate, are refused, and translation errors keep the EF exception. See https://fluent-specifications.danmarshall.dev/docs/migrating/</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.0 requires .NET 11 and EF Core 11. A model with global query filters must call UseSpecificationQueryFilterGuard() on the context options; rules and sorts that bring IgnoreQueryFilters into a query are refused. Translation errors keep the EF exception. See https://fluent-specifications.danmarshall.dev/docs/migrating/</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>

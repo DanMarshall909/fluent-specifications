@@ -26,12 +26,19 @@ public static class EntityFrameworkTranslationErrorCodes
     /// <summary>The filter and every sort translate on their own, but the search does not.</summary>
     public const string SearchTranslationFailed = "ef-core-search-translation-failed";
 
-    /// <summary>A rule or sort calls <c>IgnoreQueryFilters</c>, or captures a query that does, and was refused.</summary>
+    /// <summary>
+    /// The model declares a global query filter, but the context was not configured with
+    /// <see cref="SpecificationQueryFilterGuardExtensions.UseSpecificationQueryFilterGuard(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder)"/>.
+    /// </summary>
+    public const string QueryFilterGuardMissing = "ef-core-query-filter-guard-missing";
+
+    /// <summary>A rule or sort would bring <c>IgnoreQueryFilters</c> into the query, and was refused.</summary>
     public const string QueryFilterBypass = "ef-core-query-filter-bypass-refused";
 
     /// <summary>
     /// A rule or sort gets a query or a sequence from a method or delegate, so it cannot be
-    /// checked for <c>IgnoreQueryFilters</c> without running that code, and was refused.
+    /// checked for <c>IgnoreQueryFilters</c> without running that code, and was refused. This is
+    /// reported only with <see cref="MissingQueryFilterGuard.InspectRulesOnly"/>.
     /// </summary>
     public const string UninspectableQuerySource = "ef-core-uninspectable-query-source-refused";
 }

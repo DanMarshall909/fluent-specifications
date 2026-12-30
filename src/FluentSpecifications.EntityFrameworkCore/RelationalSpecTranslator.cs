@@ -9,14 +9,36 @@ public sealed class RelationalSpecTranslator<T> :
     where T : class
 {
     private readonly DbContext _context;
+    private readonly QueryFilterPolicy _filters;
     private readonly ExpressionSpecTranslator<T> _expressionTranslator = new();
 
+    /// <summary>
+    /// Creates a translator for a context. It refuses a model with global query filters unless the
+    /// context has the query filter guard.
+    /// </summary>
     public RelationalSpecTranslator(DbContext context)
+        : this(context, QueryFilterPolicy.Default)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        _context = context;
     }
 
+    /// <summary>
+    /// Creates a translator and says what to do when the query filter guard is not registered.
+    /// </summary>
+    public RelationalSpecTranslator(DbContext context, MissingQueryFilterGuard whenGuardIsMissing)
+        : this(context, new QueryFilterPolicy(context, whenGuardIsMissing))
+    {
+    }
+
+    internal RelationalSpecTranslator(DbContext context, QueryFilterPolicy filters)
+    {
+        _context = context;
+        _filters = filters;
+    }
+
+    /// <summary>
+    /// Translates a rule without executing it. The guarantee about global query filters covers the
+    /// queries that the repository and executor run, not a query that you build from this plan.
+    /// </summary>
     public Preparation<Expression<Func<T, bool>>> Prepare(Spec<T> specification)
     {
         ArgumentNullException.ThrowIfNull(specification);
@@ -32,7 +54,12 @@ public sealed class RelationalSpecTranslator<T> :
             ]);
         }
 
-        var bypasses = Inspect(specification, "$", RefuseQueryFilterBypass);
+        if (CheckModel() is { } refused)
+        {
+            return Preparation<Expression<Func<T, bool>>>.Failed([refused]);
+        }
+
+        var bypasses = Inspect(specification, "$", InspectLeaf);
         if (bypasses.Count > 0)
         {
             return Preparation<Expression<Func<T, bool>>>.Failed(bypasses);
@@ -41,10 +68,10 @@ public sealed class RelationalSpecTranslator<T> :
         var expression = _expressionTranslator.Prepare(specification).GetPlanOrThrow();
         try
         {
-            _ = _context.Set<T>().Where(expression).ToQueryString();
+            _ = _filters.Set<T>().Where(expression).ToQueryString();
             return Preparation<Expression<Func<T, bool>>>.Succeeded(expression);
         }
-        catch (Exception exception) when (IsTranslationException(exception))
+        catch (Exception exception) when (TranslationFailure.Is(exception))
         {
             // Probe the bare set first: if it fails, no rule is at fault.
             if (ProbeEntitySet() is { } unqueryable)
@@ -56,6 +83,12 @@ public sealed class RelationalSpecTranslator<T> :
             if (leafErrors.Count > 0)
             {
                 return Preparation<Expression<Func<T, bool>>>.Failed(leafErrors);
+            }
+
+            if (exception is QueryFilterBypassException bypass)
+            {
+                return Preparation<Expression<Func<T, bool>>>.Failed(
+                    [QueryFilterPolicy.Bypass("The specification", "$", cause: bypass)]);
             }
 
             return Preparation<Expression<Func<T, bool>>>.Failed(
@@ -71,30 +104,44 @@ public sealed class RelationalSpecTranslator<T> :
         }
     }
 
-    private TranslationError? RefuseQueryFilterBypass(
+    private TranslationError? CheckModel()
+    {
+        try
+        {
+            return _filters.RefuseMissingGuard();
+        }
+        catch (Exception exception) when (TranslationFailure.Is(exception))
+        {
+            return Unqueryable(exception);
+        }
+    }
+
+    private TranslationError? InspectLeaf(
         RuleDescriptor rule,
         Expression<Func<T, bool>> predicate,
         string nodePath) =>
-        QueryFilterGuard.Refuse(_context, predicate, $"Rule '{rule.Name}'", nodePath, rule.Id);
+        _filters.Inspect(predicate, Subject(rule), nodePath, rule.Id);
 
     private TranslationError? ProbeEntitySet()
     {
         try
         {
-            _ = _context.Set<T>().ToQueryString();
+            _ = _filters.Set<T>().ToQueryString();
             return null;
         }
-        catch (Exception exception) when (IsTranslationException(exception))
+        catch (Exception exception) when (TranslationFailure.Is(exception))
         {
-            return new TranslationError(
-                EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable,
-                $"EF Core cannot query the '{typeof(T).Name}' entity set. See the inner exception.",
-                "$")
-            {
-                Exception = exception
-            };
+            return Unqueryable(exception);
         }
     }
+
+    private static TranslationError Unqueryable(Exception exception) => new(
+        EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable,
+        $"EF Core cannot query the '{typeof(T).Name}' entity set. See the inner exception.",
+        "$")
+    {
+        Exception = exception
+    };
 
     private TranslationError? PreflightLeaf(
         RuleDescriptor rule,
@@ -103,10 +150,14 @@ public sealed class RelationalSpecTranslator<T> :
     {
         try
         {
-            _ = _context.Set<T>().Where(predicate).ToQueryString();
+            _ = _filters.Set<T>().Where(predicate).ToQueryString();
             return null;
         }
-        catch (Exception exception) when (IsTranslationException(exception))
+        catch (QueryFilterBypassException bypass)
+        {
+            return QueryFilterPolicy.Bypass(Subject(rule), nodePath, rule.Id, bypass);
+        }
+        catch (Exception exception) when (TranslationFailure.Is(exception))
         {
             return new TranslationError(
                 EntityFrameworkTranslationErrorCodes.RuleTranslationFailed,
@@ -119,14 +170,13 @@ public sealed class RelationalSpecTranslator<T> :
         }
     }
 
+    private static string Subject(RuleDescriptor rule) => $"Rule '{rule.Name}'";
+
     private static IReadOnlyList<TranslationError> Inspect(
         Spec<T> specification,
         string nodePath,
         Func<RuleDescriptor, Expression<Func<T, bool>>, string, TranslationError?> inspectLeaf) =>
         specification.Accept(new LeafInspector(nodePath, inspectLeaf));
-
-    private static bool IsTranslationException(Exception exception) =>
-        exception is InvalidOperationException or NotSupportedException;
 
     private sealed class LeafInspector(
         string nodePath,

@@ -9,9 +9,24 @@ public sealed class EntityFrameworkRepository<T> : IReadRepository<T>
 {
     private readonly RelationalSpecExecutor<T> _executor;
 
+    /// <summary>
+    /// Creates a repository over a context. If the model declares global query filters, configure the
+    /// context with
+    /// <see cref="SpecificationQueryFilterGuardExtensions.UseSpecificationQueryFilterGuard(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder)"/>.
+    /// </summary>
     public EntityFrameworkRepository(Microsoft.EntityFrameworkCore.DbContext context)
+        : this(context, QueryFilterPolicy.Default)
     {
-        _executor = new RelationalSpecExecutor<T>(context);
+    }
+
+    /// <summary>
+    /// Creates a repository and says what to do when the query filter guard is not registered.
+    /// </summary>
+    public EntityFrameworkRepository(
+        Microsoft.EntityFrameworkCore.DbContext context,
+        MissingQueryFilterGuard whenGuardIsMissing)
+    {
+        _executor = new RelationalSpecExecutor<T>(context, whenGuardIsMissing);
     }
 
     public Task<IReadOnlyList<T>> ListAsync(
