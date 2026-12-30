@@ -942,10 +942,28 @@ inner exception, outside the serialized form. It MUST report a set that cannot b
 queried at all as `ef-core-entity-set-unqueryable` rather than as a rule failure.
 
 One `IgnoreQueryFilters` call removes global query filters from a whole query.
-The adapter MUST refuse, with `ef-core-query-filter-bypass-refused` and before any
-command, a rule or sort that brings such a call into the query, including through
-captured queries and expressions, members and methods that return queries,
-nested lambdas, and named-filter overloads.
+The adapter MUST inspect every rule and sort for it before executing any command:
+
+- it MUST refuse, with `ef-core-query-filter-bypass-refused`, a rule or sort that
+  contains such a call, or that reaches one through a captured value: a variable,
+  field, property, array, or framework collection holding a query or expression,
+  whatever its declared type;
+- it MUST refuse, with `ef-core-uninspectable-query-source-refused`, a rule or sort
+  that uses as a query or sequence the result of a method or delegate whose declared
+  type could be a query: a query or expression type, `object`, an interface, or an
+  unsealed class that implements `IEnumerable`. The same applies to a query taken
+  from a member or element that inspection cannot reach. LINQ, EF Core, and
+  framework collection operators are exempt because their sources are inspected
+  instead, and so are methods mapped to database functions; and
+- inspection MUST NOT invoke a method or delegate of the rule or execute a command
+  of its own. It MAY read captured fields and properties, each at most once per rule
+  or sort, and only where the declared type could hold a query.
+
+This is a guard against removing query filters, not a sandbox. EF Core reads
+captured values again after inspection, so a property that returns a different
+query each time, or a captured variable, field, or collection that is changed in
+between, is outside the guarantee. A property getter is user code, and one that
+executes a command does so when it is read.
 
 ### 15.2 Semantics
 

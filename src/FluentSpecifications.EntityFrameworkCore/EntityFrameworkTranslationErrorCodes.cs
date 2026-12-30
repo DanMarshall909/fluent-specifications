@@ -26,6 +26,12 @@ public static class EntityFrameworkTranslationErrorCodes
     /// <summary>The filter and every sort translate on their own, but the search does not.</summary>
     public const string SearchTranslationFailed = "ef-core-search-translation-failed";
 
-    /// <summary>A rule or sort calls <c>IgnoreQueryFilters</c> and was refused.</summary>
+    /// <summary>A rule or sort calls <c>IgnoreQueryFilters</c>, or captures a query that does, and was refused.</summary>
     public const string QueryFilterBypass = "ef-core-query-filter-bypass-refused";
+
+    /// <summary>
+    /// A rule or sort gets a query or a sequence from a method or delegate, so it cannot be
+    /// checked for <c>IgnoreQueryFilters</c> without running that code, and was refused.
+    /// </summary>
+    public const string UninspectableQuerySource = "ef-core-uninspectable-query-source-refused";
 }

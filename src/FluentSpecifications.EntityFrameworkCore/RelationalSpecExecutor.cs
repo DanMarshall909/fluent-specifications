@@ -36,7 +36,7 @@ public sealed class RelationalSpecExecutor<T>
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(search);
 
-        var query = PrepareSearch(search, includePaging: true);
+        var query = PrepareSearch(Filter(search.Specification), search);
         return await query
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -49,8 +49,8 @@ public sealed class RelationalSpecExecutor<T>
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(search);
 
-        var pageQuery = PrepareSearch(search, includePaging: true);
         var filteredQuery = Filter(search.Specification);
+        var pageQuery = PrepareSearch(filteredQuery, search);
         var totalResults = await filteredQuery
             .CountAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -109,12 +109,11 @@ public sealed class RelationalSpecExecutor<T>
         return Filter(search.Specification).CountAsync(cancellationToken);
     }
 
-    private IQueryable<T> PrepareSearch(Search<T> search, bool includePaging)
+    private IQueryable<T> PrepareSearch(IQueryable<T> filtered, Search<T> search)
     {
-        var filtered = Filter(search.Specification);
         RefuseQueryFilterBypass(search.Ordering);
         var ordered = ApplyOrdering(filtered, search.Ordering);
-        var shaped = includePaging && search.Paging is not null
+        var shaped = search.Paging is not null
             ? ordered.Skip(search.Paging.Offset).Take(search.Paging.Size)
             : ordered;
 
@@ -144,17 +143,19 @@ public sealed class RelationalSpecExecutor<T>
         }
     }
 
-    private static void RefuseQueryFilterBypass(IReadOnlyList<SearchSort<T>> ordering)
+    private void RefuseQueryFilterBypass(IReadOnlyList<SearchSort<T>> ordering)
     {
         var errors = new List<TranslationError>();
         for (var index = 0; index < ordering.Count; index++)
         {
-            if (QueryFilterBypassDetector.IgnoresQueryFilters(ordering[index].Field.Selector))
+            var field = ordering[index].Field;
+            if (QueryFilterGuard.Refuse(
+                _context,
+                field.Selector,
+                $"Sort field '{field.Name}'",
+                $"$.sort[{index}]") is { } error)
             {
-                errors.Add(new TranslationError(
-                    EntityFrameworkTranslationErrorCodes.QueryFilterBypass,
-                    $"Sort field '{ordering[index].Field.Name}' calls IgnoreQueryFilters, which would remove global query filters from the whole query.",
-                    $"$.sort[{index}]"));
+                errors.Add(error);
             }
         }
 

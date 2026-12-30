@@ -71,17 +71,11 @@ public sealed class RelationalSpecTranslator<T> :
         }
     }
 
-    private static TranslationError? RefuseQueryFilterBypass(
+    private TranslationError? RefuseQueryFilterBypass(
         RuleDescriptor rule,
         Expression<Func<T, bool>> predicate,
         string nodePath) =>
-        QueryFilterBypassDetector.IgnoresQueryFilters(predicate)
-            ? new TranslationError(
-                EntityFrameworkTranslationErrorCodes.QueryFilterBypass,
-                $"Rule '{rule.Name}' calls IgnoreQueryFilters, which would remove global query filters from the whole query.",
-                nodePath,
-                rule.Id)
-            : null;
+        QueryFilterGuard.Refuse(_context, predicate, $"Rule '{rule.Name}'", nodePath, rule.Id);
 
     private TranslationError? ProbeEntitySet()
     {

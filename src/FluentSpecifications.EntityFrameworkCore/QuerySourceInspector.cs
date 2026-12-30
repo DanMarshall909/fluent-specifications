@@ -1,0 +1,490 @@
+using System.Collections;
+using System.Linq.Expressions;
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
+
+namespace FluentSpecifications.EntityFrameworkCore;
+
+/// <summary>
+/// Finds <c>IgnoreQueryFilters</c> anywhere an expression can bring it into a query, and query
+/// sources that cannot be checked for it. One such call removes global query filters from the
+/// whole query, including the outer one.
+/// </summary>
+/// <remarks>
+/// EF Core replaces a captured query with its expression, so captured values are read and
+/// searched as well. Methods and delegates in the expression are never run: running them could
+/// execute commands, and they could answer differently when EF Core runs them again. Their
+/// results are therefore refused wherever EF Core could use them as a query.
+/// </remarks>
+internal sealed class QuerySourceInspector(DbContext context) : ExpressionVisitor
+{
+    /// <summary>What is known about a value, from best to worst.</summary>
+    private enum Knowledge
+    {
+        /// <summary>Neither the value nor its elements hide an unchecked query.</summary>
+        Checked,
+
+        /// <summary>The value is not a query, but its elements or members could be.</summary>
+        ContentsUnknown,
+
+        /// <summary>The value could be an unchecked query.</summary>
+        Unknown
+    }
+
+    private readonly CapturedValueReader _reader = new();
+    private readonly Dictionary<object, Knowledge> _values = new(ReferenceEqualityComparer.Instance);
+
+    // Parameters that stand for rows. An expression without them is evaluated by EF Core
+    // before translation, and the value it finds becomes part of the query.
+    private readonly HashSet<ParameterExpression> _rows = [];
+    private bool _isEvaluated;
+
+    /// <summary>A call to <c>IgnoreQueryFilters</c> was found.</summary>
+    public bool IgnoresQueryFilters { get; private set; }
+
+    /// <summary>Describes the first source that cannot be checked, if there is one.</summary>
+    public string? UninspectableSource { get; private set; }
+
+    public void Inspect(Expression expression)
+    {
+        // Look for a visible call first, before any property is read.
+        var finder = new BypassCallFinder();
+        finder.Visit(expression);
+        IgnoresQueryFilters |= finder.Found;
+
+        // The expression is a separate tree: whether its surroundings are evaluated is irrelevant.
+        var wasEvaluated = _isEvaluated;
+        _isEvaluated = false;
+        Visit(expression);
+        _isEvaluated = wasEvaluated;
+    }
+
+    public override Expression? Visit(Expression? node)
+    {
+        if (node is null || IgnoresQueryFilters)
+        {
+            return node;
+        }
+
+        if (_isEvaluated || node is LambdaExpression || node.NodeType == ExpressionType.Quote || UsesRows(node))
+        {
+            return base.Visit(node);
+        }
+
+        if (QueryCarrier.CanBeQuery(node.Type))
+        {
+            Require(node);
+        }
+
+        _isEvaluated = true;
+        base.Visit(node);
+        _isEvaluated = false;
+        return node;
+    }
+
+    protected override Expression VisitConstant(ConstantExpression node)
+    {
+        CheckValue(node.Value);
+        return node;
+    }
+
+    protected override Expression VisitMember(MemberExpression node)
+    {
+        if (!CapturedValueReader.IsCaptured(node))
+        {
+            return base.VisitMember(node);
+        }
+
+        if (QueryCarrier.CanCarryQuery(node.Type))
+        {
+            Check(node);
+        }
+
+        return node;
+    }
+
+    protected override Expression VisitMethodCall(MethodCallExpression node)
+    {
+        if (IsOperator(node.Method))
+        {
+            // EF Core can translate an operator even where it could evaluate it, and then it
+            // uses the operator's source as a query.
+            foreach (var source in Sources(node).Where(source => QueryCarrier.CanBeQuery(source.Type)))
+            {
+                Require(source);
+            }
+        }
+        else if (QueryCarrier.IsQuery(node.Type))
+        {
+            Require(node);
+        }
+
+        return base.VisitMethodCall(node);
+    }
+
+    protected override Expression VisitInvocation(InvocationExpression node)
+    {
+        if (QueryCarrier.IsQuery(node.Type))
+        {
+            Require(node);
+        }
+
+        return base.VisitInvocation(node);
+    }
+
+    protected override Expression VisitLambda<TDelegate>(Expression<TDelegate> node)
+    {
+        // The parameters of a function that is evaluated in memory are elements, not rows.
+        var added = _isEvaluated ? [] : node.Parameters.Where(_rows.Add).ToArray();
+        var removed = _isEvaluated ? node.Parameters.Where(_rows.Remove).ToArray() : [];
+        base.VisitLambda(node);
+        _rows.ExceptWith(added);
+        _rows.UnionWith(removed);
+        return node;
+    }
+
+    protected override Expression VisitUnary(UnaryExpression node)
+    {
+        if (node.NodeType != ExpressionType.Quote)
+        {
+            return base.VisitUnary(node);
+        }
+
+        // A quoted lambda stays an expression, so EF Core processes its body in its own right.
+        var wasEvaluated = _isEvaluated;
+        _isEvaluated = false;
+        base.VisitUnary(node);
+        _isEvaluated = wasEvaluated;
+        return node;
+    }
+
+    protected override Expression VisitExtension(Expression node)
+    {
+        if (node.CanReduce)
+        {
+            Visit(node.ReduceAndCheck());
+            return node;
+        }
+
+        return base.VisitExtension(node);
+    }
+
+    private void Require(Expression source)
+    {
+        if (Check(source) == Knowledge.Unknown)
+        {
+            UninspectableSource ??= Describe(source);
+        }
+    }
+
+    private Knowledge Check(Expression node)
+    {
+        if (!QueryCarrier.CanCarryQuery(node.Type))
+        {
+            return Knowledge.Checked;
+        }
+
+        if (_reader.TryRead(node, out var value))
+        {
+            return CheckValue(value);
+        }
+
+        return node switch
+        {
+            // The sources of the enclosing operator say what an element can be.
+            ParameterExpression or DefaultExpression or LambdaExpression => Knowledge.Checked,
+            QueryRootExpression => Knowledge.Checked,
+            MethodCallExpression call => CheckCall(call),
+            InvocationExpression { Expression: LambdaExpression lambda } invocation =>
+                Worst(invocation.Arguments.Append(lambda.Body)),
+            UnaryExpression { NodeType: ExpressionType.Quote } => Knowledge.Checked,
+            UnaryExpression { Method: null } cast => CheckCast(cast),
+            BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce =>
+                Worst([coalesce.Left, coalesce.Right]),
+            BinaryExpression { NodeType: ExpressionType.ArrayIndex } element =>
+                Element(element, Check(element.Left)),
+            ConditionalExpression conditional => Worst([conditional.IfTrue, conditional.IfFalse]),
+            NewArrayExpression { NodeType: ExpressionType.NewArrayInit } array =>
+                Contents(Worst(array.Expressions)),
+            NewArrayExpression => Knowledge.Checked,
+            ListInitExpression list => CheckNew(
+                list.NewExpression,
+                list.Initializers.SelectMany(initializer => initializer.Arguments)),
+            NewExpression created => CheckNew(created, []),
+            MemberInitExpression created => CheckNew(created.NewExpression, [], isPlain: false),
+            { CanReduce: true, NodeType: ExpressionType.Extension } => Check(node.ReduceAndCheck()),
+            _ when UsesRows(node) && node is MemberExpression => Knowledge.Checked,
+            _ => Unchecked(node.Type)
+        };
+    }
+
+    private Knowledge CheckCall(MethodCallExpression call)
+    {
+        if (!IsOperator(call.Method))
+        {
+            // EF Core translates a mapped function by name and never calls the method.
+            return context.Model.FindDbFunction(call.Method) is null
+                ? Unchecked(call.Type)
+                : Knowledge.Checked;
+        }
+
+        var sources = Worst(Sources(call));
+        var functions = Contents(Worst(Operands(call).Where(IsFunction).Select(FunctionResult)));
+        var worst = Max(sources, functions);
+        if (worst == Knowledge.Checked)
+        {
+            return Knowledge.Checked;
+        }
+
+        if (call.Method.DeclaringType == typeof(Enumerable) && !ReturnsSourceOrElement(call.Method))
+        {
+            // The operator builds a new sequence, so only its elements can be unknown.
+            return QueryCarrier.ElementsCanCarryQuery(call.Type) ? Knowledge.ContentsUnknown : Knowledge.Checked;
+        }
+
+        return sources == Knowledge.Unknown ? Knowledge.Unknown : Element(call, worst);
+    }
+
+    // A function that is not written in the rule cannot be read, so only its type says what it returns.
+    private Knowledge FunctionResult(Expression function) =>
+        (function is UnaryExpression { NodeType: ExpressionType.Quote } quote ? quote.Operand : function) switch
+        {
+            LambdaExpression lambda => Check(lambda.Body),
+            _ when typeof(Expression).IsAssignableFrom(function.Type) => Check(function),
+            _ => QueryCarrier.CanCarryQuery(function.Type) ? Knowledge.ContentsUnknown : Knowledge.Checked
+        };
+
+    private Knowledge CheckCast(UnaryExpression cast)
+    {
+        // A cast to a more specific type gives up what the declared type said.
+        return cast.Type.IsAssignableFrom(cast.Operand.Type) ? Check(cast.Operand) : Unchecked(cast.Type);
+    }
+
+    private Knowledge CheckNew(NewExpression created, IEnumerable<Expression> items, bool isPlain = true)
+    {
+        // The runtime type is known exactly here, so only the contents can be in doubt.
+        if (QueryCarrier.IsQuery(created.Type))
+        {
+            return Knowledge.Unknown;
+        }
+
+        return isPlain && IsFrameworkCollection(created.Type)
+            ? Contents(Worst(created.Arguments.Concat(items)))
+            : Knowledge.ContentsUnknown;
+    }
+
+    private Knowledge CheckValue(object? value)
+    {
+        if (value is null or string || IgnoresQueryFilters)
+        {
+            return Knowledge.Checked;
+        }
+
+        // The entry is there before the contents are visited, so that cycles end.
+        if (!_values.TryAdd(value, Knowledge.Checked))
+        {
+            return _values[value];
+        }
+
+        return _values[value] = value switch
+        {
+            IQueryable query => CheckQuery(query),
+            Expression expression => CheckExpression(expression),
+            Delegate function => Unchecked(function.GetType()),
+            IEnumerable sequence when QueryCarrier.ElementsCanCarryQuery(value.GetType()) =>
+                CheckElements(sequence),
+            _ => Knowledge.Checked
+        };
+    }
+
+    private Knowledge CheckQuery(IQueryable query)
+    {
+        Expression expression;
+        bool isDatabaseQuery;
+        try
+        {
+            expression = query.Expression;
+            isDatabaseQuery = query.Provider is IAsyncQueryProvider;
+        }
+        catch (Exception)
+        {
+            return Knowledge.Unknown;
+        }
+
+        CheckExpression(expression);
+        return !isDatabaseQuery && QueryCarrier.ElementsCanCarryQuery(query.GetType())
+            ? Knowledge.ContentsUnknown
+            : Knowledge.Checked;
+    }
+
+    private Knowledge CheckExpression(Expression expression)
+    {
+        Inspect(expression);
+        return Knowledge.Checked;
+    }
+
+    private Knowledge CheckElements(IEnumerable sequence)
+    {
+        // Enumerating anything but a framework collection could run user code or a query.
+        if (sequence is not Array && !(IsFrameworkCollection(sequence.GetType()) && IsMaterialized(sequence)))
+        {
+            return Knowledge.ContentsUnknown;
+        }
+
+        try
+        {
+            var worst = Knowledge.Checked;
+            foreach (var element in sequence is IDictionary dictionary ? dictionary.Values : sequence)
+            {
+                worst = Max(worst, CheckValue(element));
+            }
+
+            return Contents(worst);
+        }
+        catch (Exception)
+        {
+            return Knowledge.ContentsUnknown;
+        }
+    }
+
+    private bool UsesRows(Expression node)
+    {
+        var finder = new RowFinder(_rows);
+        finder.Visit(node);
+        return finder.Found;
+    }
+
+    private Knowledge Worst(IEnumerable<Expression> nodes) => Worst(nodes.Select(Check));
+
+    private static Knowledge Worst(IEnumerable<Knowledge> all) => all.Aggregate(Knowledge.Checked, Max);
+
+    private static Knowledge Max(Knowledge left, Knowledge right) => left > right ? left : right;
+
+    private static Knowledge Contents(Knowledge elements) =>
+        elements == Knowledge.Checked ? Knowledge.Checked : Knowledge.ContentsUnknown;
+
+    private static Knowledge Element(Expression element, Knowledge source) =>
+        source == Knowledge.Checked ? Knowledge.Checked : Unchecked(element.Type);
+
+    private static Knowledge Unchecked(Type type) =>
+        QueryCarrier.CanBeQuery(type) ? Knowledge.Unknown
+        : QueryCarrier.CanCarryQuery(type) ? Knowledge.ContentsUnknown
+        : Knowledge.Checked;
+
+    private static IEnumerable<Expression> Operands(MethodCallExpression call) =>
+        call.Object is null ? call.Arguments : call.Arguments.Prepend(call.Object);
+
+    // The operands whose value or elements the result can contain. The other operands of an
+    // EF Core extension, such as SQL and its parameters, are never used as a query.
+    private static IEnumerable<Expression> Sources(MethodCallExpression call) =>
+        IsEntityFrameworkExtension(call.Method.DeclaringType!)
+            ? call.Arguments.Take(1)
+            : Operands(call).Where(operand => !IsFunction(operand));
+
+    private static bool IsFunction(Expression operand) =>
+        operand is LambdaExpression ||
+        typeof(LambdaExpression).IsAssignableFrom(operand.Type) ||
+        typeof(Delegate).IsAssignableFrom(operand.Type);
+
+    // Operators only pass on, reorder, or compose what they are given.
+    private static bool IsOperator(MethodInfo method) =>
+        method.DeclaringType is { } type &&
+        (type == typeof(Enumerable) ||
+            type == typeof(Queryable) ||
+            IsEntityFrameworkExtension(type) ||
+            IsFrameworkCollection(type) ||
+            (type.IsGenericType &&
+                type.GetGenericTypeDefinition() == typeof(DbSet<>) &&
+                method.Name == nameof(DbSet<>.AsQueryable)));
+
+    private static bool IsEntityFrameworkExtension(Type type) =>
+        type is { IsAbstract: true, IsSealed: true } &&
+        type.Assembly.GetName().Name is { } name &&
+        (name == EntityFrameworkAssembly || name.StartsWith($"{EntityFrameworkAssembly}.", StringComparison.Ordinal));
+
+    private static bool IsFrameworkCollection(Type type) =>
+        type.Namespace?.StartsWith(typeof(IEnumerable).Namespace!, StringComparison.Ordinal) == true &&
+        type.Assembly.GetName().Name?.StartsWith($"{nameof(System)}.", StringComparison.Ordinal) == true;
+
+    private static bool IsMaterialized(IEnumerable sequence) =>
+        sequence is ICollection ||
+        sequence.GetType().GetInterfaces().Any(type =>
+            type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>));
+
+    private static bool ReturnsSourceOrElement(MethodInfo method) =>
+        method.Name is nameof(Enumerable.AsEnumerable) or nameof(Enumerable.Cast) or nameof(Enumerable.OfType) ||
+        (method.IsGenericMethod && method.GetGenericMethodDefinition().ReturnType.IsGenericParameter);
+
+    private static string Describe(Expression source) => source switch
+    {
+        MethodCallExpression call when IsOperator(call.Method) && Operands(call).FirstOrDefault() is { } first =>
+            Describe(first),
+        MethodCallExpression call => $"'{call.Method.DeclaringType?.Name}.{call.Method.Name}'",
+        InvocationExpression => "a delegate",
+        UnaryExpression cast => Describe(cast.Operand),
+        MemberExpression member => $"'{member.Member.DeclaringType?.Name}.{member.Member.Name}'",
+        _ => $"a value of type '{source.Type.Name}'"
+    };
+
+    private static readonly string EntityFrameworkAssembly = typeof(DbContext).Assembly.GetName().Name!;
+
+    private sealed class BypassCallFinder : ExpressionVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override Expression? Visit(Expression? node) => Found ? node : base.Visit(node);
+
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            Found |= node.Method.DeclaringType == typeof(EntityFrameworkQueryableExtensions) &&
+                node.Method.Name == nameof(EntityFrameworkQueryableExtensions.IgnoreQueryFilters);
+            return base.VisitMethodCall(node);
+        }
+
+        protected override Expression VisitExtension(Expression node)
+        {
+            if (node.CanReduce)
+            {
+                Visit(node.ReduceAndCheck());
+                return node;
+            }
+
+            return base.VisitExtension(node);
+        }
+    }
+
+    private sealed class RowFinder(IReadOnlySet<ParameterExpression> rows) : ExpressionVisitor
+    {
+        private readonly List<ParameterExpression> _declared = [];
+
+        public bool Found { get; private set; }
+
+        public override Expression? Visit(Expression? node) => Found ? node : base.Visit(node);
+
+        protected override Expression VisitLambda<TDelegate>(Expression<TDelegate> node)
+        {
+            _declared.AddRange(node.Parameters);
+            Visit(node.Body);
+            _declared.RemoveRange(_declared.Count - node.Parameters.Count, node.Parameters.Count);
+            return node;
+        }
+
+        protected override Expression VisitParameter(ParameterExpression node)
+        {
+            Found |= rows.Contains(node) && !_declared.Contains(node);
+            return node;
+        }
+
+        protected override Expression VisitExtension(Expression node)
+        {
+            if (node.CanReduce)
+            {
+                Visit(node.ReduceAndCheck());
+                return node;
+            }
+
+            return base.VisitExtension(node);
+        }
+    }
+}
