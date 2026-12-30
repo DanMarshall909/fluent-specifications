@@ -108,6 +108,9 @@ chain. Double negation preserves behavior. A failed unnamed negation uses a
 neutral diagnostic message rather than reusing the positive rule's failure
 text as though it described the opposite condition.
 
+A failed negation reports which rules matched. See
+[negation names what matched](/docs/diagnostics/#negation-names-what-matched).
+
 ## Constants and empty aggregates
 
 `Always<T>()` and `Never<T>()` make the absence of a restriction explicit.

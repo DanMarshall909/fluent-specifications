@@ -116,10 +116,85 @@ public void Failed_or_keeps_its_alternatives_grouped()
 }
 ```
 
+A chain such as `a.Or.b.Or.c` is one group with three alternatives.
+
+## Negation names what matched
+
+A failed negation has the rule ID `spec.not` (`Spec.NegationRuleId`). Its causes
+identify the negated rule, so an application can report which rule was violated:
+
+```csharp symbol="M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause"
+[Fact]
+public void Failed_negation_identifies_the_negated_rule_as_its_cause()
+{
+    var rule = Paid.AndNot(Archived);
+
+    var result = rule.Check(new Order(Paid: true, Archived: true));
+
+    var negation = Assert.Single(result.Failures);
+    Assert.Equal(Spec.NegationRuleId, negation.RuleId);
+    Assert.Equal(RuleFailureKind.Negation, negation.Kind);
+    var negated = Assert.Single(negation.Causes);
+    Assert.Equal(RuleFailureKind.Matched, negated.Kind);
+    Assert.Equal("order.archived", negated.RuleId);
+    Assert.Equal("Archived", negated.Name);
+    Assert.Equal("Archived matched.", negated.Message);
+    Assert.Equal("$.right.not", negated.NodePath);
+    Assert.Equal(ArchivedContextValue, negated.Context[ArchivedContextKey]);
+}
+```
+
+Causes under a negation are statements of fact. A `Matched` cause says the rule
+matched. A `Rule` cause says it did not, which happens under a double negation.
+A `Matched` cause carries the rule's ID, name, domain path, and context, but not
+its failure code or message, because those describe the opposite outcome. A
+negated composition without a name lists each rule that matched.
+
 Named compositions wrap their child failures in the domain message while
 retaining the underlying causes. This allows a UI to start with “The order is
 not ready to ship” and reveal the specific payment or address reasons when
 needed.
+
+## Sending results to another process
+
+`CheckResult` round-trips through `System.Text.Json` with default options:
+
+```csharp symbol="M:FluentSpecifications.Core.Tests.CheckResultSerializationTests.A_result_with_errors_nested_causes_context_and_negation_round_trips"
+[Fact]
+public void A_result_with_errors_nested_causes_context_and_negation_round_trips()
+{
+    var rule = Paid.Or(Broken).Named("order.settled", "Settled").AndNot(Archived);
+    var result = rule.Check(new Order(Archived: true));
+
+    var json = JsonSerializer.Serialize(result);
+    var restored = JsonSerializer.Deserialize<CheckResult>(json)!;
+
+    Assert.Equal(json, JsonSerializer.Serialize(restored));
+    Assert.Equal(CheckOutcome.Failed, restored.Outcome);
+    Assert.False(restored.Passed);
+    Assert.True(restored.IsComplete);
+    var negation = Assert.Single(restored.Failures);
+    Assert.Equal(Spec.NegationRuleId, negation.RuleId);
+    Assert.Equal("order.archived", Assert.Single(negation.Causes).RuleId);
+    var error = Assert.Single(restored.Errors);
+    Assert.Equal("order.broken", error.RuleId);
+    Assert.Equal(typeof(InvalidOperationException).FullName, error.ExceptionType);
+    Assert.Equal(ErrorMessage, error.ExceptionMessage);
+    Assert.Null(error.Exception);
+}
+```
+
+- Enums are written as names, such as `"Failed"` and `"Negation"`.
+- Every non-null `Context` value comes back as a `JsonElement`, whatever its
+  original type. An enum placed in the context comes back as the text of its name
+  only if its type serializes that way, as the library's enums do.
+- An error carries `ExceptionType` and `ExceptionMessage`. The `Exception` object
+  is available only in the process that ran the check and is `null` afterwards.
+- `ExceptionMessage` can contain candidate values. Treat serialized results that
+  contain errors as sensitive, or remove the errors before sending them.
+- Deeply nested rules can exceed the serializer's default depth of 64. Long
+  `Or` chains do not, but deeply alternating named groups can; raise
+  `JsonSerializerOptions.MaxDepth` for those.
 
 ## Safe by default
 

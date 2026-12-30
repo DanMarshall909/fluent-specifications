@@ -2,8 +2,8 @@
 
 ## Library specification
 
-Status: Implemented through 1.1 search shaping
-Date: 2026-08-31
+Status: Implemented through 2.0
+Date: 2026-12-30
 
 This document defines the required behaviour and intended public experience of
 the Fluent Specifications library. Examples are normative unless marked as
@@ -102,8 +102,9 @@ thread-safe.
 
 ## 3. Language and platform
 
-The full fluent syntax targets C# 14 or later because it uses generated
-extension properties.
+The library targets .NET 11 and C# 15. The source generator targets
+netstandard2.0, as Roslyn requires. The generated fluent syntax uses extension
+properties, so the generator MUST diagnose a language version older than C# 14.
 
 The core composition mechanism MUST also allow explicit grouping by invoking a
 connector:
@@ -115,9 +116,8 @@ var rule = CanShip.And(HighPriority.Or.ManualOverride);
 This form remains useful when the right-hand side is computed dynamically or
 when generated extension properties are unavailable.
 
-The initial implementation SHOULD target currently supported .NET versions.
-Exact target frameworks are a packaging decision and do not alter the semantics
-defined here.
+Runtime packages target `net11.0`, and the EF Core adapter depends on EF Core
+11. Earlier frameworks are served by the 1.x releases.
 
 ## 4. Terminology
 
@@ -464,6 +464,8 @@ Not
 `AndNot`, `OrNot`, `AllOf`, and `AnyOf` are construction conveniences and MUST
 normalize to the node kinds above.
 
+A diagnostic MUST report a chain of `Or` nodes as one group of alternatives.
+
 The tree MUST retain:
 
 - the typed predicate at each leaf;
@@ -606,10 +608,32 @@ When an `Or` fails, alternatives MUST remain grouped. The renderer MUST NOT
 flatten their leaf messages into a list that incorrectly suggests every
 alternative was independently mandatory.
 
+A failed `Not` MUST have the rule ID `spec.not` and MUST identify what made it
+fail in its causes, including in short-circuit mode for the parts evaluated:
+
+- a leaf or named rule that matched is a cause of kind `Matched` carrying its ID,
+  name, domain path, context, and node path, with no failure code and a neutral
+  message; a named cause lists what made it match beneath it;
+- an unnamed `And` or `Or` that matched contributes each rule that matched; and
+- beneath a double negation, a rule that did not match is reported as its
+  ordinary `Rule` failure.
+
 When `Not` fails, it MUST NOT reuse the positive child's failure message as if
 that message described the negated condition. A named negated group uses its own
 failure message. An unnamed negation uses a neutral message such as “Expected
 the rule not to match.”
+
+### 11.5 Serialization
+
+`CheckResult` MUST round-trip through `System.Text.Json` with default options and
+no caller-registered converters, without a package dependency. Library enums MUST
+serialize as names and SHOULD be readable from numbers. After a round trip,
+non-null context values are `JsonElement` values.
+
+An `EvaluationError` MUST carry the exception type name and message as data and
+MUST NOT serialize the exception object. The message can contain candidate
+values: it is excluded from text rendering, but it is part of the serialized
+form, which callers MUST treat as sensitive.
 
 ## 12. Candidate nullability
 
@@ -657,8 +681,13 @@ Time-dependent values MUST be obtained before constructing the rule and passed
 as explicit parameters. For example, use `ExpiredAt(clock.UtcNow)` rather than
 reading `DateTimeOffset.UtcNow` inside the predicate.
 
+A rule property that reads ambient state while building its expression is frozen
+on generated connectors, which build it once (section 6). The library does not
+detect this.
+
 The analyzer SHOULD warn about mutable closure captures and common ambient-time
-access. A translator MAY reject captures it cannot safely parameterize.
+access; this is not implemented. A translator MAY reject captures it cannot
+safely parameterize.
 
 ## 14. Repository boundary
 
@@ -817,6 +846,14 @@ Search shaping MUST NOT include projection, eager loading, joins, tracking,
 split-query flags, global-filter bypasses, provider functions, or an exposed
 query object. Those remain repository and infrastructure concerns.
 
+### 14.2 In-memory repository
+
+The Repositories package MUST provide `InMemoryReadRepository<T>`, implementing
+the whole contract with the library's in-memory evaluation, search ordering, and
+paging. It MUST refuse a sort whose values cannot be compared with a structured
+translation error. Its documentation MUST state that it is not
+database-equivalent.
+
 ## 15. Provider translation
 
 Provider translation is an infrastructure concern. A provider adapter receives
@@ -887,6 +924,16 @@ An unsupported field selector MUST fail before either the count or page query
 executes. The adapter MUST NOT fall back to client-side ordering or paging.
 Global query filters remain active, and infrastructure retains ownership of
 tracking and other provider-specific behaviour.
+
+The adapter MUST keep the provider exception on the translation error and as the
+inner exception, outside the serialized form. It MUST report a set that cannot be
+queried at all as `ef-core-entity-set-unqueryable` rather than as a rule failure.
+
+One `IgnoreQueryFilters` call removes global query filters from a whole query.
+The adapter MUST refuse, with `ef-core-query-filter-bypass-refused` and before any
+command, a rule or sort that brings such a call into the query, including through
+captured queries and expressions, members and methods that return queries,
+nested lambdas, and named-filter overloads.
 
 ### 15.2 Semantics
 
@@ -995,7 +1042,7 @@ The intended package split is:
   translator that produces a parameter-rebound
   `Expression<Func<T, bool>>` without exposing `IQueryable`;
 - `FluentSpecifications.Repositories` — the optional provider-neutral,
-  materializing `IReadRepository<T>` contract;
+  materializing `IReadRepository<T>` contract and its in-memory implementation;
 - `FluentSpecifications.EntityFrameworkCore` — relational translation
   preflight plus an `IReadRepository<T>` implementation, for infrastructure
   use only;
