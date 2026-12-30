@@ -5,7 +5,7 @@
     <AssemblyName>FluentSpecifications.Expressions</AssemblyName>
     <IsPackable>true</IsPackable>
     <PackageId>DanMarshall.FluentSpecifications.Expressions</PackageId>
-    <Version>1.2.0</Version>
+    <Version>2.0.0</Version>
     <Title>Fluent Specifications expression translation</Title>
     <Authors>Dan Marshall</Authors>
     <Description>Optional expression-tree translation for providers built on Fluent Specifications.</Description>
@@ -16,7 +16,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Publishes the parameter-rebound expression translator used by provider integrations.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.0 requires .NET 11. See https://fluent-specifications.danmarshall.dev/docs/migrating/</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
