@@ -90,8 +90,8 @@ const priorityShippingPage = snippets[heroSymbol];
         <p>
           A specification stays Boolean. A separate immutable search can add
           sorting and paging without leaking EF, `DbSet`, or `IQueryable`. The
-          EF adapter refuses rules that would switch off query filters, and an
-          in-memory repository serves fast tests.
+          EF adapter refuses to run a query in which a rule has switched off
+          global query filters, and an in-memory repository serves fast tests.
         </p>
         <a class="text-link" href="/docs/repositories/">Use the repository extension <span aria-hidden="true">→</span></a>
       </div>

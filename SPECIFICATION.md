@@ -954,29 +954,61 @@ The adapter MUST keep the provider exception on the translation error and as the
 inner exception, outside the serialized form. It MUST report a set that cannot be
 queried at all as `ef-core-entity-set-unqueryable` rather than as a rule failure.
 
-One `IgnoreQueryFilters` call removes global query filters from a whole query.
-The adapter MUST inspect every rule and sort for it before executing any command:
+#### Global query filters
 
-- it MUST refuse, with `ef-core-query-filter-bypass-refused`, a rule or sort that
-  contains such a call, or that reaches one through a captured value: a variable,
-  field, property, array, or framework collection holding a query or expression,
-  whatever its declared type;
-- it MUST refuse, with `ef-core-uninspectable-query-source-refused`, a rule or sort
-  that uses as a query or sequence the result of a method or delegate whose declared
-  type could be a query: a query or expression type, `object`, an interface, or an
-  unsealed class that implements `IEnumerable`. The same applies to a query taken
-  from a member or element that inspection cannot reach. LINQ, EF Core, and
-  framework collection operators are exempt because their sources are inspected
-  instead, and so are methods mapped to database functions; and
-- inspection MUST NOT invoke a method or delegate of the rule or execute a command
-  of its own. It MAY read captured fields and properties, each at most once per rule
-  or sort, and only where the declared type could hold a query.
+One `IgnoreQueryFilters` call removes global query filters from a whole EF Core
+query. The adapter guards the queries it executes against such a call in a rule or
+sort. The guarantee is:
 
-This is a guard against removing query filters, not a sandbox. EF Core reads
-captured values again after inspection, so a property that returns a different
-query each time, or a captured variable, field, or collection that is changed in
-between, is outside the guarantee. A property getter is user code, and one that
-executes a command does so when it is read.
+> When the query filter guard is registered, EF Core does not compile a query that
+> the repository or executor runs if a rule or sort brought an `IgnoreQueryFilters`
+> call into it, so global query filters stay active on that query. The check reads
+> the expression tree that EF Core is about to compile, after EF Core has evaluated
+> captured values and inlined captured queries, and a refused query executes no
+> command. The guarantee covers that query only: code that EF Core evaluates while it
+> prepares the query can run commands and read data of its own.
+
+To provide it:
+
+- the adapter MUST mark every query it builds so that a marked query cannot reuse a
+  plan compiled for an unmarked one, and cannot run if the check did not;
+- the guard MUST refuse a marked query that contains any overload of
+  `IgnoreQueryFilters`, during preparation and again on every execution that EF Core
+  compiles, with `ef-core-query-filter-bypass-refused`, and MUST NOT affect unmarked
+  queries; and
+- when the guard is not registered and any entity type in the model declares a query
+  filter, the adapter MUST refuse every operation with
+  `ef-core-query-filter-guard-missing` before any command, unless the application
+  explicitly chose inspection only. A model without query filters needs no guard.
+
+The adapter MUST also inspect rules and sorts before it passes them to EF Core. This
+gives an early error for a call that is visible in the expression or in captured data.
+Inspection is best effort and is not part of the guarantee. It MUST NOT invoke a method
+or delegate of the rule, enumerate a collection type that the framework does not own,
+or execute a command of its own, and it MUST be bounded in depth and in the number of
+values it reads. With the guard registered it MUST NOT run the getters of captured
+properties either.
+
+With inspection only, the adapter additionally:
+
+- MUST refuse, with `ef-core-uninspectable-query-source-refused`, a rule or sort that
+  uses as a query, sequence, or predicate a value that inspection cannot see, such as
+  the result of a method or delegate whose declared type could be a query. LINQ, EF
+  Core, and framework collection operators are exempt because their sources are
+  inspected, and so are methods mapped to database functions. This refusal applies only
+  when the model declares a query filter;
+- MAY read captured properties whose type could hold a query, each at most once per rule
+  or sort; and
+- does not protect against code that answers differently when EF Core evaluates it
+  again, such as a property that returns another query or a captured variable that
+  changes in between.
+
+The guard is not a sandbox, and these remain outside the guarantee with or without it:
+commands and data of code that a rule runs, including code that changes a value the
+filter reads; raw SQL in a subquery; a filter definition that itself calls
+`IgnoreQueryFilters`, which EF Core applies to the parts of a query after it; other EF
+Core interceptors or replaced services that rewrite queries; and a query that an
+application builds from a prepared plan.
 
 ### 15.2 Semantics
 
@@ -1161,6 +1193,10 @@ Search-capable adapters MUST additionally test:
 - complete preflight before the first database command;
 - cancellation before execution; and
 - absence of `IQueryable` from every public search and adapter signature.
+
+An adapter with global query filters MUST test every known way to bring a bypass into a
+query through every repository operation, as a filter and as a sort, and assert that no
+filtered-out row is returned.
 
 The repository-contract assembly MUST additionally test that it has no provider
 dependency, exposes no deferred query type, and can be implemented for a type

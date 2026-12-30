@@ -231,6 +231,10 @@
     {
       "offset": 506,
       "name": "selector"
+    },
+    {
+      "offset": 627,
+      "name": "item"
     }
   ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.OrderFulfilmentExamples.Provider_specific_scalar_limit_is_a_structured_translation_error": [
@@ -302,26 +306,14 @@
       "name": "search"
     }
   ],
-  "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_gets_a_query_from_a_call_is_refused_without_running_it(System.String)": [
+  "M:FluentSpecifications.EntityFrameworkCore.Tests.QueryFilterGuardRegistrationTests.The_opt_out_runs_with_inspection_only": [
     {
-      "offset": 354,
-      "name": "id"
-    },
-    {
-      "offset": 368,
-      "name": "name"
-    },
-    {
-      "offset": 378,
-      "name": "predicate"
-    },
-    {
-      "offset": 399,
-      "name": "context"
-    },
-    {
-      "offset": 573,
+      "offset": 335,
       "name": "specification"
+    },
+    {
+      "offset": 410,
+      "name": "selector"
     }
   ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_ignores_query_filters_is_refused_before_any_command(System.String)": [
@@ -342,8 +334,64 @@
       "name": "context"
     },
     {
-      "offset": 520,
+      "offset": 489,
       "name": "specification"
+    }
+  ],
+  "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.The_guard_finds_a_bypass_inside_a_helper_and_names_the_rule": [
+    {
+      "offset": 331,
+      "name": "id"
+    },
+    {
+      "offset": 346,
+      "name": "name"
+    },
+    {
+      "offset": 353,
+      "name": "predicate"
+    },
+    {
+      "offset": 410,
+      "name": "id"
+    },
+    {
+      "offset": 424,
+      "name": "name"
+    },
+    {
+      "offset": 434,
+      "name": "predicate"
+    },
+    {
+      "offset": 448,
+      "name": "route"
+    },
+    {
+      "offset": 599,
+      "name": "specification"
+    },
+    {
+      "offset": 612,
+      "name": "right"
+    },
+    {
+      "offset": 869,
+      "name": "value"
+    },
+    {
+      "offset": 903,
+      "name": "ids"
+    }
+  ],
+  "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantRegistration.AddTenantData(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.String)": [
+    {
+      "offset": 388,
+      "name": "serviceType"
+    },
+    {
+      "offset": 415,
+      "name": "implementationType"
     }
   ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.TranslationCauseTests.An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_EF_reason": [
@@ -366,6 +414,10 @@
     {
       "offset": 478,
       "name": "predicate"
+    },
+    {
+      "offset": 731,
+      "name": "item"
     },
     {
       "offset": 829,

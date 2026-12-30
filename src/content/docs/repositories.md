@@ -115,6 +115,10 @@ public async Task Repository_example_executes_the_same_rule_in_sqlite()
 }
 ```
 
+A model with global query filters must
+[register the query filter guard](/docs/ef-core/#register-the-query-filter-guard)
+first.
+
 That implementation delegates provider work to the relational executor. It
 preflights translation, keeps global query filters active, materializes with
 no tracking, and rejects unsupported filters or sorts instead of silently

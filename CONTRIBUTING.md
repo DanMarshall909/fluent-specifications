@@ -22,6 +22,11 @@ tool in `list` mode when the exact ID is unclear.
 The GitHub Pages workflow validates pull requests. Deployments occur only from
 `main` and publish the generated `docs/` directory beneath `gh-pages:/docs`.
 
+The EF Core tests run on SQLite. To run the tenant isolation tests on PostgreSQL as
+well, set `FLUENT_SPECIFICATIONS_POSTGRES` to a connection string for a disposable
+database, which the tests delete and recreate. Without it those tests are reported as
+skipped.
+
 ## Scripts
 
 Script logic lives in bash: `eng/Assert-NextPackageVersion.sh`,
