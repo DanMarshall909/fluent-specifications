@@ -99,7 +99,8 @@ published.
 
 The version gate and pack steps are bash scripts, `Assert-NextPackageVersion.sh`
 and `Pack-PackageSuite.sh` in `eng/`, with PowerShell wrappers of the same
-names.
+names. The wrappers return the exit code of the bash script instead of throwing,
+so check `$LASTEXITCODE` after calling one.
 
 Releases use NuGet.org Trusted Publishing. The publisher requests a short-lived
 OIDC credential immediately before pushing the packages, so no long-lived NuGet
@@ -116,7 +117,12 @@ API key is stored in the repository or its CI settings.
 | `SpecificationTranslationException` | A failed plan was requested for execution |
 
 Translation errors carry a stable code, node path, and rule ID when a specific
-leaf is responsible. They do not contain candidate values.
+leaf is responsible. The library's own message contains rule, sort, member, and
+type names but no candidate or captured values. The attached `Exception` comes
+from the provider, whose text the library does not control: it can contain
+expressions, model details, and values. It is excluded from JSON, `ToString()`,
+and equality, but logging the `SpecificationTranslationException` prints it as the
+inner exception.
 
 The library's own failures use the rule IDs `spec.not`, `spec.or`,
 `spec.always`, and `spec.never`, exposed as constants on `Spec`.
