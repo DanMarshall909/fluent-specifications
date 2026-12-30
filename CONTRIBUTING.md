@@ -29,6 +29,11 @@ Script logic lives in bash: `eng/Assert-NextPackageVersion.sh`,
 the same name that maps its parameters and forwards to bash through
 `eng/Invoke-BashScript.ps1`. Change behaviour in the `.sh` file only.
 
+The wrappers report failure by exit code and do not throw, so
+`$ErrorActionPreference = 'Stop'` and `try`/`catch` do not notice a failed script.
+Check `$LASTEXITCODE` after each call. The scripts return 0 on success, 2 for
+incorrect usage where they check it, and another non-zero code for other failures.
+
 The scripts target bash 3.2 (the version macOS ships) and also run under Git Bash
 on Windows. They need the .NET SDK, Node.js, git, and curl, depending on the
 script. Workflows and tests call the bash scripts directly. PowerShell is needed
