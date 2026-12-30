@@ -169,7 +169,10 @@ describe_package() {
                 framework = attribute("targetFramework") || "any";
                 lines.push(`group ${framework}`);
             } else {
-                lines.push(`dependency ${framework} ${attribute("id")} ${attribute("version")}`);
+                // Every attribute, so that include and exclude asset filters are compared too.
+                const all = [...attributes.matchAll(/([\w:.-]+)="([^"]*)"/g)]
+                    .map(([, name, text]) => `${name}=${text}`).sort().join(" ");
+                lines.push(`dependency ${framework} ${all}`);
             }
         }
         console.log(lines.sort().join("\n"));
