@@ -269,16 +269,13 @@ public sealed class PackageContractTests
 
         RunProcess(
             repositoryRoot,
-            "pwsh",
-            "-NoLogo",
-            "-NoProfile",
-            "-File",
-            Path.Combine(repositoryRoot, "eng", "Pack-PackageSuite.ps1"),
-            "-Configuration",
+            BashExecutable(),
+            Path.Combine(repositoryRoot, "eng", "Pack-PackageSuite.sh"),
+            "--configuration",
             "Release",
-            "-OutputPath",
+            "--output-path",
             outputDirectory,
-            "-NoRestore");
+            "--no-restore");
 
         var packagePaths = Directory.GetFiles(outputDirectory, "*.nupkg");
         Assert.Equal(Expectations.Length, packagePaths.Length);
@@ -293,6 +290,22 @@ public sealed class PackageContractTests
             workingDirectory,
             outputDirectory,
             artifacts);
+    }
+
+    private static string BashExecutable()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "bash";
+        }
+
+        // Windows resolves a bare "bash" to the WSL launcher in System32 before PATH.
+        var gitBash = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "Git",
+            "bin",
+            "bash.exe");
+        return File.Exists(gitBash) ? gitBash : "bash";
     }
 
     private static PackageArtifact ReadArtifact(string packagePath)

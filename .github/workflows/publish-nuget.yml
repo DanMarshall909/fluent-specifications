@@ -54,17 +54,17 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Verify every package version is publishable
-        shell: pwsh
+        shell: bash
         run: |
-          $version = '${{ steps.package-version.outputs.version }}'
-          ./eng/Assert-NextPackageVersion.ps1 -PackageId 'DanMarshall.FluentSpecifications' -CandidateVersion $version
-          ./eng/Assert-NextPackageVersion.ps1 -PackageId 'DanMarshall.FluentSpecifications.Repositories' -CandidateVersion $version -FirstStableVersion $version
-          ./eng/Assert-NextPackageVersion.ps1 -PackageId 'DanMarshall.FluentSpecifications.Expressions' -CandidateVersion $version -FirstStableVersion $version
-          ./eng/Assert-NextPackageVersion.ps1 -PackageId 'DanMarshall.FluentSpecifications.EntityFrameworkCore' -CandidateVersion $version -FirstStableVersion $version
+          version='${{ steps.package-version.outputs.version }}'
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications' --candidate-version "$version"
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.Repositories' --candidate-version "$version" --first-stable-version "$version"
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.Expressions' --candidate-version "$version" --first-stable-version "$version"
+          ./eng/Assert-NextPackageVersion.sh --package-id 'DanMarshall.FluentSpecifications.EntityFrameworkCore' --candidate-version "$version" --first-stable-version "$version"
 
       - name: Pack package suite ${{ steps.package-version.outputs.version }}
-        shell: pwsh
-        run: ./eng/Pack-PackageSuite.ps1 -Configuration Release -OutputPath artifacts/packages -NoRestore
+        shell: bash
+        run: ./eng/Pack-PackageSuite.sh --configuration Release --output-path artifacts/packages --no-restore
 
       - name: Authenticate to NuGet.org with trusted publishing
         id: nuget-login

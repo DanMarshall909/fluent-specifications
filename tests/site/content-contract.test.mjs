@@ -139,7 +139,7 @@ test('custom-domain and deployment configuration follow the blog convention', ()
   assert.match(workflow, /dotnet test/);
   assert.match(workflow, /npm ci/);
   assert.match(workflow, /npm test/);
-  assert.match(workflow, /Pack-PackageSuite\.ps1/);
+  assert.match(workflow, /Pack-PackageSuite\.sh/);
   assert.match(workflow, /actions\/upload-artifact@v6/);
   assert.match(workflow, /-getProperty:PackageVersion/);
   assert.match(workflow, /peaceiris\/actions-gh-pages@v4/);
@@ -229,9 +229,9 @@ test('NuGet publication uses the manually selected project version and trusted p
     assert.match(project, new RegExp(`<PackageId>${packageId.replaceAll('.', '\\.')}</PackageId>`));
   }
   assert.match(workflow, /-getProperty:PackageVersion/);
-  assert.match(workflow, /Pack-PackageSuite\.ps1/);
+  assert.match(workflow, /Pack-PackageSuite\.sh/);
   assert.equal(
-    [...workflow.matchAll(/Assert-NextPackageVersion\.ps1/g)].length,
+    [...workflow.matchAll(/Assert-NextPackageVersion\.sh/g)].length,
     packageProjects.length,
     'every public package must pass the release gate',
   );
@@ -305,7 +305,7 @@ test('all package-producing workflows read one version and pack the coordinated 
     const workflow = read(path);
 
     assert.match(workflow, /-getProperty:PackageVersion/);
-    assert.match(workflow, /Pack-PackageSuite\.ps1/);
+    assert.match(workflow, /Pack-PackageSuite\.sh/);
     assert.doesNotMatch(workflow, /VERSION_PREFIX|BASE_COMMIT_COUNT|git rev-list/);
     assert.doesNotMatch(workflow, /-p:PackageVersion=/);
   }
