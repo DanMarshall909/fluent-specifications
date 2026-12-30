@@ -71,6 +71,24 @@ public sealed class TraversalAndPreparationTests
         Assert.Equal(issue, Assert.Single(exception.Errors));
     }
 
+    [Theory]
+    [InlineData(1, "Specification translation failed: [first-code] First message.")]
+    [InlineData(3, "Specification translation failed: [first-code] First message. (+2 more)")]
+    public void Translation_exception_message_names_the_first_error(int errorCount, string expected)
+    {
+        TranslationError[] errors =
+        [
+            new("first-code", "First message.", "$.left"),
+            new("second-code", "Second message.", "$.right.left"),
+            new("third-code", "Third message.", "$.right.right")
+        ];
+
+        var exception = Assert.Throws<SpecificationTranslationException>(
+            Preparation<string>.Failed(errors.Take(errorCount)).GetPlanOrThrow);
+
+        Assert.Equal(expected, exception.Message);
+    }
+
     [Fact]
     public void Failed_preparation_rejects_an_empty_error_collection()
     {
