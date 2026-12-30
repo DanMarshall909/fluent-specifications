@@ -395,7 +395,7 @@ internal static class SpecEvaluator
                 null,
                 nodePath,
                 EmptyDiagnosticContext.Value,
-                [.. left.Failures, .. right.Failures])]
+                [.. Alternatives(or.Left, left), .. Alternatives(or.Right, right)])]
             : [];
 
         // A failed alternative never contributes matches, so this keeps only the ones that passed.
@@ -406,6 +406,11 @@ internal static class SpecEvaluator
             left.IsComplete && right.IsComplete,
             outcome == CheckOutcome.Passed ? [.. left.Matches, .. right.Matches] : []);
     }
+
+    // Or is associative, so a chain of Ors is one group of alternatives rather than a
+    // group per operator. This also keeps long chains within serializer depth limits.
+    private static IReadOnlyList<RuleFailure> Alternatives<T>(SpecNode<T> node, NodeCheck check) =>
+        node is OrNode<T> ? check.Failures[0].Causes : check.Failures;
 
     private static NodeCheck CheckNot<T>(
         NotNode<T> not,
