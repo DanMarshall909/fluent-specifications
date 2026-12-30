@@ -5,7 +5,7 @@
     <AssemblyName>FluentSpecifications.Repositories</AssemblyName>
     <IsPackable>true</IsPackable>
     <PackageId>DanMarshall.FluentSpecifications.Repositories</PackageId>
-    <Version>1.2.0</Version>
+    <Version>2.0.0</Version>
     <Title>Fluent Specifications repository contracts</Title>
     <Authors>Dan Marshall</Authors>
     <Description>Optional provider-neutral, materializing read repository contracts for Fluent Specifications.</Description>
@@ -16,7 +16,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Introduces the provider-neutral IReadRepository&lt;T&gt; contract for materialized specification and search results.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.0 requires .NET 11 and adds InMemoryReadRepository&lt;T&gt;. See https://fluent-specifications.danmarshall.dev/docs/migrating/</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
