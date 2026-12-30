@@ -26,10 +26,16 @@ public sealed class RelationalSpecTranslator<T> :
             return Preparation<Expression<Func<T, bool>>>.Failed(
             [
                 new TranslationError(
-                    "ef-core-provider-not-relational",
+                    EntityFrameworkTranslationErrorCodes.ProviderNotRelational,
                     "Relational specification preparation requires an EF Core relational provider.",
                     "$")
             ]);
+        }
+
+        var bypasses = Inspect(specification, "$", RefuseQueryFilterBypass);
+        if (bypasses.Count > 0)
+        {
+            return Preparation<Expression<Func<T, bool>>>.Failed(bypasses);
         }
 
         var expression = _expressionTranslator.Prepare(specification).GetPlanOrThrow();
@@ -40,7 +46,7 @@ public sealed class RelationalSpecTranslator<T> :
         }
         catch (Exception exception) when (IsTranslationException(exception))
         {
-            var leafErrors = Preflight(specification, "$");
+            var leafErrors = Inspect(specification, "$", PreflightLeaf);
             if (leafErrors.Count > 0)
             {
                 return Preparation<Expression<Func<T, bool>>>.Failed(leafErrors);
@@ -49,23 +55,57 @@ public sealed class RelationalSpecTranslator<T> :
             return Preparation<Expression<Func<T, bool>>>.Failed(
             [
                 new TranslationError(
-                    "ef-core-composition-translation-failed",
+                    EntityFrameworkTranslationErrorCodes.CompositionTranslationFailed,
                     "EF Core could not translate the composed specification.",
                     "$")
             ]);
         }
     }
 
-    private IReadOnlyList<TranslationError> Preflight(Spec<T> specification, string nodePath) =>
-        specification.Accept(new PreflightVisitor(_context, nodePath, Preflight));
+    private static TranslationError? RefuseQueryFilterBypass(
+        RuleDescriptor rule,
+        Expression<Func<T, bool>> predicate,
+        string nodePath) =>
+        QueryFilterBypassDetector.IgnoresQueryFilters(predicate)
+            ? new TranslationError(
+                EntityFrameworkTranslationErrorCodes.QueryFilterBypass,
+                $"Rule '{rule.Name}' calls IgnoreQueryFilters, which would remove global query filters from the whole query.",
+                nodePath,
+                rule.Id)
+            : null;
+
+    private TranslationError? PreflightLeaf(
+        RuleDescriptor rule,
+        Expression<Func<T, bool>> predicate,
+        string nodePath)
+    {
+        try
+        {
+            _ = _context.Set<T>().Where(predicate).ToQueryString();
+            return null;
+        }
+        catch (Exception exception) when (IsTranslationException(exception))
+        {
+            return new TranslationError(
+                EntityFrameworkTranslationErrorCodes.RuleTranslationFailed,
+                $"EF Core could not translate rule '{rule.Name}'.",
+                nodePath,
+                rule.Id);
+        }
+    }
+
+    private static IReadOnlyList<TranslationError> Inspect(
+        Spec<T> specification,
+        string nodePath,
+        Func<RuleDescriptor, Expression<Func<T, bool>>, string, TranslationError?> inspectLeaf) =>
+        specification.Accept(new LeafInspector(nodePath, inspectLeaf));
 
     private static bool IsTranslationException(Exception exception) =>
         exception is InvalidOperationException or NotSupportedException;
 
-    private sealed class PreflightVisitor(
-        DbContext context,
+    private sealed class LeafInspector(
         string nodePath,
-        Func<Spec<T>, string, IReadOnlyList<TranslationError>> visit) :
+        Func<RuleDescriptor, Expression<Func<T, bool>>, string, TranslationError?> inspectLeaf) :
         ISpecVisitor<T, IReadOnlyList<TranslationError>>
     {
         public IReadOnlyList<TranslationError> VisitAlways() => [];
@@ -74,49 +114,25 @@ public sealed class RelationalSpecTranslator<T> :
 
         public IReadOnlyList<TranslationError> VisitLeaf(
             RuleDescriptor rule,
-            Expression<Func<T, bool>> predicate)
-        {
-            try
-            {
-                _ = context.Set<T>().Where(predicate).ToQueryString();
-                return [];
-            }
-            catch (Exception exception) when (IsTranslationException(exception))
-            {
-                return
-                [
-                    new TranslationError(
-                        "ef-core-translation-failed",
-                        $"EF Core could not translate rule '{rule.Name}'.",
-                        nodePath,
-                        rule.Id)
-                ];
-            }
-        }
+            Expression<Func<T, bool>> predicate) =>
+            inspectLeaf(rule, predicate, nodePath) is { } error ? [error] : [];
 
         public IReadOnlyList<TranslationError> VisitNamed(RuleDescriptor rule, Spec<T> child) =>
-            visit(child, $"{nodePath}.rule");
+            Inspect(child, $"{nodePath}.rule", inspectLeaf);
 
         public IReadOnlyList<TranslationError> VisitAnd(Spec<T> left, Spec<T> right) =>
-            Combine(
-                visit(left, $"{nodePath}.left"),
-                visit(right, $"{nodePath}.right"));
+        [
+            .. Inspect(left, $"{nodePath}.left", inspectLeaf),
+            .. Inspect(right, $"{nodePath}.right", inspectLeaf)
+        ];
 
         public IReadOnlyList<TranslationError> VisitOr(Spec<T> left, Spec<T> right) =>
-            Combine(
-                visit(left, $"{nodePath}.left"),
-                visit(right, $"{nodePath}.right"));
+        [
+            .. Inspect(left, $"{nodePath}.left", inspectLeaf),
+            .. Inspect(right, $"{nodePath}.right", inspectLeaf)
+        ];
 
         public IReadOnlyList<TranslationError> VisitNot(Spec<T> child) =>
-            visit(child, $"{nodePath}.not");
-
-        private static IReadOnlyList<TranslationError> Combine(
-            IReadOnlyList<TranslationError> left,
-            IReadOnlyList<TranslationError> right) =>
-            left.Count == 0
-                ? right
-                : right.Count == 0
-                    ? left
-                    : [.. left, .. right];
+            Inspect(child, $"{nodePath}.not", inspectLeaf);
     }
 }
