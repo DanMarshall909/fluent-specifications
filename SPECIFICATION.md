@@ -986,22 +986,33 @@ gives an early error for a call that is visible in the expression or in captured
 Inspection is best effort and is not part of the guarantee. It MUST NOT invoke a method
 or delegate of the rule, enumerate a collection type that the framework does not own,
 or execute a command of its own, and it MUST be bounded in depth and in the number of
-values it reads. With the guard registered it MUST NOT run the getters of captured
-properties either.
+values it reads.
 
-With inspection only, the adapter additionally:
+What is inspected MUST be what EF Core uses. The adapter reads each captured variable,
+field, or property whose type could hold a query at most once per rule or sort in one
+operation, and MUST replace it, in preflight and in execution, with the value that it
+read: a query or expression with the expression that was inspected, and a collection
+that holds them with a copy. In particular:
 
-- MUST refuse, with `ef-core-uninspectable-query-source-refused`, a rule or sort that
-  uses as a query, sequence, or predicate a value that inspection cannot see, such as
-  the result of a method or delegate whose declared type could be a query. LINQ, EF
-  Core, and framework collection operators are exempt because their sources are
-  inspected, and so are methods mapped to database functions. This refusal applies only
-  when the model declares a query filter;
-- MAY read captured properties whose type could hold a query, each at most once per rule
-  or sort; and
-- does not protect against code that answers differently when EF Core evaluates it
-  again, such as a property that returns another query or a captured variable that
-  changes in between.
+- a pinned value that is not a query or expression MUST remain a query parameter under
+  the name that EF Core would give it, and MUST NOT become a SQL literal or add an entry
+  to the query cache;
+- a capture whose type cannot hold a query, such as a number, a string, or a date, MUST
+  be left to EF Core; and
+- a property that throws MUST NOT be read again or treated as null. If EF Core uses its
+  value, the rule or sort is refused with an error that names the member.
+
+With inspection only, the adapter additionally MUST refuse, with
+`ef-core-uninspectable-query-source-refused`, a rule or sort that uses as a query,
+sequence, or predicate a value that it cannot inspect and pin, such as the result of a
+method or delegate whose declared type could be a query, or an element of a mutable
+collection that it cannot copy. LINQ, EF Core, and framework collection operators are
+exempt because their sources are inspected, and so are methods mapped to database
+functions. This refusal applies only when the model declares a query filter. Code that
+changes its answer is then either refused or pinned. What remains is that inspection
+predicts which parts of an expression EF Core will use as a query, and nothing checks
+that prediction. With the guard registered, the check is made on the tree that EF Core
+compiles and does not depend on it.
 
 The guard is not a sandbox, and these remain outside the guarantee with or without it:
 commands and data of code that a rule runs, including code that changes a value the

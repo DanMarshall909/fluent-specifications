@@ -308,7 +308,13 @@ With the guard, a rule can use whatever EF Core can translate:
 | Anything that brings `IgnoreQueryFilters` into the query | Refused |
 | `IgnoreQueryFilters` written in the rule, or in a query that it captures in a variable, even if only a helper uses it | Refused |
 
-EF Core evaluates helpers and property getters while it prepares a query. The adapter
+The repository reads a captured variable or property that could hold a query, such as an
+`IQueryable<T>`, a predicate, or a list, once per rule in each operation. It gives EF Core
+that value for the check, the count, and the rows, so a change in between has no effect. A
+property that throws is reported with the rule and the member. Captured lists and values
+are still sent as parameters, with the same SQL as in plain EF Core.
+
+EF Core evaluates helpers and other properties while it prepares a query. The adapter
 prepares each query once before running it, so that code runs at least twice, and a
 helper that queries the database does so each time. Call an expensive helper before
 defining the rule and capture the result.
@@ -329,7 +335,8 @@ filter from the query that the repository runs. It is not a sandbox:
 - Other EF Core query interceptors and replaced services can rewrite a query after the
   guard has checked it.
 - `RelationalSpecTranslator<T>.Prepare` returns an expression. A query that you build
-  from it is your own and is not guarded.
+  from it is your own and is not guarded. The expression keeps the captured queries and
+  sequences from when it was prepared.
 
 Do not build rules from untrusted input.
 
@@ -367,11 +374,17 @@ these rules with `ef-core-uninspectable-query-source-refused`:
 | `context.Set<T>(name)` with a captured name | The set |
 | `list[0].Query.Any(...)` | The query |
 | `factory().Any(...)` with a captured `Func<IQueryable<T>>` | The query that it returns |
+| `queue.Peek().Any(...)` with a captured `Queue<IQueryable<T>>` | The query that it returns |
+| A captured query with `Include(x => x.Items)` | The query without `Include`, which has no effect inside a rule |
 
-Inspection is best effort. EF Core reads captured values again afterwards, so a property
-that returns a different query each time, or a variable or collection that changes in
-between, can still remove the filters. The adapter also reads each captured property that
-could hold a query once, so a getter that runs a command runs it once more.
+Captured queries, predicates, arrays, `List<T>`, `Dictionary<TKey, TValue>`, and immutable
+collections need no change: the adapter gives EF Core the values that it inspected, so a
+property or variable that changes later cannot remove the filters. It cannot copy other
+mutable collections, such as `Queue<T>`, so capture the query that you need from them.
+
+This is still a weaker check. The adapter has to predict which parts of a rule EF Core
+will use as a query, and nothing checks the prediction. The guard reads the query that
+EF Core compiles, so it does not depend on one.
 
 ## Provider limits are real
 
