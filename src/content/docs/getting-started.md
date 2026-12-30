@@ -18,8 +18,9 @@ dotnet add package DanMarshall.FluentSpecifications
 ```
 
 That adds the latest stable `DanMarshall.FluentSpecifications` release to the
-project. Pin `--version 1.2.0` if the project must stay on .NET 10, and read the
-[migration guide](/docs/migrating/) before moving from 1.x. If you edit project files directly, the equivalent is a `PackageReference`
+project. If the project must stay on .NET 10, add `--version 1.1.0`, the last
+release for it. Read the [migration guide](/docs/migrating/) before moving from
+1.x. If you edit project files directly, the equivalent is a `PackageReference`
 with that ID and version. Add `using FluentSpecifications;` (or a global
 using), then create a `public static partial` rule catalog marked with
 `[SpecificationSet<T>]` as shown below. The first build runs the included source

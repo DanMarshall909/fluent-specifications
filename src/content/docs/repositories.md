@@ -16,8 +16,8 @@ infrastructure concerns.
 
 ## Availability
 
-The repository contract is published separately from the starter package,
-beginning with the coordinated 1.2.0 package suite. The current release is 2.0.0:
+The repository contract is a separate package from the starter. It is first
+published at 2.0.0 and requires .NET 11:
 
 ```shell
 dotnet add package DanMarshall.FluentSpecifications.Repositories --version 2.0.0

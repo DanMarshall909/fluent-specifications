@@ -117,7 +117,8 @@ This form remains useful when the right-hand side is computed dynamically or
 when generated extension properties are unavailable.
 
 Runtime packages target `net11.0`, and the EF Core adapter depends on EF Core
-11. Earlier frameworks are served by the 1.x releases.
+11. The 1.x releases of the starter package serve .NET 10. The other packages have
+no earlier release.
 
 ## 4. Terminology
 

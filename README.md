@@ -12,7 +12,8 @@ Read the polished documentation at
 ## Install
 
 Version 2.0.0 requires .NET 11 (C# 15), and the EF Core package requires EF
-Core 11. Coming from 1.x? Read the
+Core 11. Projects on .NET 10 should use `DanMarshall.FluentSpecifications` 1.1.0,
+the last release for it. Coming from 1.x? Read the
 [migration guide](https://fluent-specifications.danmarshall.dev/docs/migrating/).
 
 ```shell
@@ -224,10 +225,10 @@ custom-domain artifacts, and internal links.
 Release scripts are bash (`eng/*.sh`, `publish.sh`), with PowerShell wrappers of
 the same names. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-`DanMarshall.FluentSpecifications` 1.x is the public starter package. Releases
-begin at 1.0.0; the repository, expressions, and EF Core packages join the
-coordinated suite at 1.2.0. Version 2.0.0 requires .NET 11. Maintainers select the next version explicitly in
-each packable project, and the pack script rejects a mismatch before producing
+`DanMarshall.FluentSpecifications` is the public starter package. Its .NET 10
+releases are 1.0.0 and 1.1.0. The repository, expressions, and EF Core packages
+are first published at 2.0.0. Version 2.0.0 of every package requires .NET 11.
+Maintainers select the next version explicitly in each packable project, and the pack script rejects a mismatch before producing
 artifacts. CI reads the exact effective `PackageVersion` rather than deriving a
 version from Git history.
 

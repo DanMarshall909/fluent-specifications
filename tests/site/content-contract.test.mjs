@@ -114,6 +114,26 @@ test('the repository guide documents a provider-neutral materialized boundary', 
   assert.match(guide, /M:FluentSpecifications\.Repositories\.Tests\.RepositoryContractTests/);
 });
 
+test('the documentation offers only versions that are on NuGet.org', () => {
+  const unreleased = /\b1\.2\.0\b/;
+  const pages = readdirSync(contentRoot).map(page => `src/content/docs/${page}`);
+
+  for (const path of ['README.md', 'src/pages/index.astro', ...pages]) {
+    for (const paragraph of read(path).split(/\r?\n\r?\n/).filter(text => unreleased.test(text))) {
+      assert.match(
+        paragraph,
+        /unreleased/,
+        `${path} mentions 1.2.0, which was never published, without saying so`,
+      );
+    }
+  }
+  assert.match(read('src/content/docs/getting-started.md'), /--version 1\.1\.0/);
+  assert.match(read('src/content/docs/migrating.md'), /stay on 1\.1\.0/);
+  for (const page of ['migrating.md', 'reference.md', 'repositories.md']) {
+    assert.match(read(`src/content/docs/${page}`), /first\s+published\s+at\s+2\.0\.0/, page);
+  }
+});
+
 test('every authored C# fence is bound to a Roslyn symbol in its metadata', () => {
   const authoredMarkdown = [
     join(root, 'README.md'),
