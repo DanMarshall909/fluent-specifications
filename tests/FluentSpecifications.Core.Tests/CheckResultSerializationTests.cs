@@ -1,9 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Xunit;
 
 namespace FluentSpecifications.Core.Tests;
 
-public sealed class CheckResultSerializationTests
+public sealed partial class CheckResultSerializationTests
 {
     private const string ContextKey = "minimum";
     private const int ContextValue = 100;
@@ -97,9 +99,136 @@ public sealed class CheckResultSerializationTests
     }
 
     [Fact]
-    public void A_payload_without_its_collections_is_rejected_instead_of_read_as_passed()
+    public void Evaluation_errors_are_compared_by_their_data_and_not_by_the_exception()
     {
-        Assert.Throws<ArgumentNullException>(() => JsonSerializer.Deserialize<CheckResult>("{}"));
+        var error = Assert.Single(Broken.Check(new Order()).Errors);
+        var again = Assert.Single(Broken.Check(new Order()).Errors);
+        var restored = JsonSerializer.Deserialize<EvaluationError>(JsonSerializer.Serialize(error))!;
+
+        Assert.NotSame(error.Exception, again.Exception);
+        Assert.Equal(error, again);
+        Assert.Equal(error.GetHashCode(), again.GetHashCode());
+        Assert.Equal(error, restored);
+        Assert.Equal(error.GetHashCode(), restored.GetHashCode());
+        Assert.NotEqual(error, error with { RuleId = "order.other" });
+        Assert.NotEqual(error, error with { Name = "Other" });
+        Assert.NotEqual(error, error with { NodePath = "$.left" });
+        Assert.NotEqual(error, error with { ExceptionType = "Other" });
+        Assert.NotEqual(error, error with { ExceptionMessage = "other" });
+    }
+
+    public static TheoryData<Type, string> RequiredMembers => new()
+    {
+        { typeof(CheckResult), nameof(CheckResult.Outcome) },
+        { typeof(CheckResult), nameof(CheckResult.Failures) },
+        { typeof(CheckResult), nameof(CheckResult.Errors) },
+        { typeof(CheckResult), nameof(CheckResult.IsComplete) },
+        { typeof(RuleFailure), nameof(RuleFailure.Kind) },
+        { typeof(RuleFailure), nameof(RuleFailure.RuleId) },
+        { typeof(RuleFailure), nameof(RuleFailure.Name) },
+        { typeof(RuleFailure), nameof(RuleFailure.Message) },
+        { typeof(RuleFailure), nameof(RuleFailure.NodePath) },
+        { typeof(RuleFailure), nameof(RuleFailure.Context) },
+        { typeof(RuleFailure), nameof(RuleFailure.Causes) },
+        { typeof(EvaluationError), nameof(EvaluationError.RuleId) },
+        { typeof(EvaluationError), nameof(EvaluationError.Name) },
+        { typeof(EvaluationError), nameof(EvaluationError.NodePath) },
+        { typeof(EvaluationError), nameof(EvaluationError.ExceptionType) },
+        { typeof(EvaluationError), nameof(EvaluationError.ExceptionMessage) },
+        { typeof(TranslationError), nameof(TranslationError.Code) },
+        { typeof(TranslationError), nameof(TranslationError.Message) },
+        { typeof(TranslationError), nameof(TranslationError.NodePath) }
+    };
+
+    [Theory]
+    [MemberData(nameof(RequiredMembers))]
+    public void A_missing_null_or_wrongly_typed_required_member_is_rejected(Type type, string member)
+    {
+        var missing = Payload(type);
+        Assert.True(missing.Remove(member));
+        var isNull = Payload(type);
+        isNull[member] = null;
+        var wrongType = Payload(type);
+        wrongType[member] = new JsonArray(new JsonArray());
+
+        Assert.NotNull(Payload(type).Deserialize(type));
+        foreach (var malformed in new[] { missing, isNull, wrongType })
+        {
+            var exception = Assert.Throws<JsonException>(() => malformed.Deserialize(type));
+            Assert.Contains(member, exception.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(typeof(CheckResult), nameof(CheckResult.Failures))]
+    [InlineData(typeof(CheckResult), nameof(CheckResult.Errors))]
+    [InlineData(typeof(RuleFailure), nameof(RuleFailure.Causes))]
+    public void A_null_element_in_a_collection_is_rejected(Type type, string member)
+    {
+        var payload = Payload(type);
+        payload[member] = new JsonArray((JsonNode?)null);
+
+        var exception = Assert.Throws<JsonException>(() => payload.Deserialize(type));
+        Assert.Contains(member, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Malformed_causes_are_rejected_at_every_level()
+    {
+        var json = JsonSerializer.Serialize(Paid.Not.Check(new Order(Paid: true)))
+            .Replace("\"Causes\":[]", "\"Causes\":null", StringComparison.Ordinal);
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CheckResult>(json));
+    }
+
+    [Fact]
+    public void The_optional_members_may_be_missing()
+    {
+        var failure = Payload(typeof(RuleFailure));
+        Assert.True(failure.Remove(nameof(RuleFailure.Code)));
+        Assert.True(failure.Remove(nameof(RuleFailure.Path)));
+        var error = Payload(typeof(TranslationError));
+        Assert.True(error.Remove(nameof(TranslationError.RuleId)));
+
+        Assert.Null(failure.Deserialize<RuleFailure>()!.Code);
+        Assert.Null(error.Deserialize<TranslationError>()!.RuleId);
+    }
+
+    [Fact]
+    public void Results_round_trip_through_a_source_generated_context_in_another_assembly()
+    {
+        var context = DiagnosticJsonContext.Default;
+        var result = Paid.And(Broken).Check(new Order());
+        var translation = new TranslationError("code", "Message", "$");
+
+        var json = JsonSerializer.Serialize(result, context.CheckResult);
+        var restored = JsonSerializer.Deserialize(json, context.CheckResult)!;
+
+        Assert.Equal(json, JsonSerializer.Serialize(restored, context.CheckResult));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize("{}", context.CheckResult));
+        Assert.Equal(translation, JsonSerializer.Deserialize(
+            JsonSerializer.Serialize(translation, context.TranslationError),
+            context.TranslationError));
+    }
+
+    [Fact]
+    public void Named_nesting_beyond_the_default_depth_needs_a_larger_MaxDepth()
+    {
+        const int deepestByDefault = 30;
+        var deeper = NestedNames(deepestByDefault + 1);
+        var options = new JsonSerializerOptions { MaxDepth = 256 };
+
+        Assert.Single(RoundTrip(NestedNames(deepestByDefault)).Failures);
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(deeper));
+        var json = JsonSerializer.Serialize(deeper, options);
+        Assert.Equal(json, JsonSerializer.Serialize(
+            JsonSerializer.Deserialize<CheckResult>(json, options),
+            options));
+
+        static CheckResult NestedNames(int levels) => Enumerable
+            .Range(1, levels - 1)
+            .Aggregate(Paid, (rule, level) => rule.Named($"order.level-{level}", "Level"))
+            .Check(new Order());
     }
 
     [Fact]
@@ -138,6 +267,16 @@ public sealed class CheckResultSerializationTests
             group.Causes.Select(cause => cause.RuleId));
     }
 
+    private static JsonObject Payload(Type type)
+    {
+        object value =
+            type == typeof(CheckResult) ? Paid.Check(new Order()) :
+            type == typeof(RuleFailure) ? Paid.Check(new Order()).Failures[0] :
+            type == typeof(EvaluationError) ? Broken.Check(new Order()).Errors[0] :
+            new TranslationError("code", "Message", "$", "order.paid");
+        return JsonSerializer.SerializeToNode(value, type)!.AsObject();
+    }
+
     private static CheckResult RoundTrip(CheckResult result) =>
         JsonSerializer.Deserialize<CheckResult>(JsonSerializer.Serialize(result))!;
 
@@ -147,4 +286,10 @@ public sealed class CheckResultSerializationTests
     private static bool Throw() => throw new InvalidOperationException(ErrorMessage);
 
     private sealed record Order(bool Paid = false, bool Archived = false);
+
+    [JsonSerializable(typeof(CheckResult))]
+    [JsonSerializable(typeof(TranslationError))]
+    [JsonSerializable(typeof(int))]
+    [JsonSerializable(typeof(JsonElement))]
+    private sealed partial class DiagnosticJsonContext : JsonSerializerContext;
 }

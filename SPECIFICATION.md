@@ -626,14 +626,26 @@ the rule not to match.”
 ### 11.5 Serialization
 
 `CheckResult` MUST round-trip through `System.Text.Json` with default options and
-no caller-registered converters, without a package dependency. Library enums MUST
+no caller-registered converters, without a package dependency, up to the
+serializer's default depth of 64. Each level of nested causes uses two levels, so
+a failure at most 30 named rules deep round-trips by default. A deeper result
+MUST round-trip when the caller raises `JsonSerializerOptions.MaxDepth` for both
+directions, and MUST throw rather than be truncated otherwise. Library enums MUST
 serialize as names and SHOULD be readable from numbers. After a round trip,
 non-null context values are `JsonElement` values.
+
+Deserializing a `CheckResult`, `RuleFailure`, `EvaluationError`, or
+`TranslationError` MUST throw `JsonException` when a required member is missing,
+null, or of the wrong type, or when a collection contains null. Only
+`RuleFailure.Code`, `RuleFailure.Path`, and `TranslationError.RuleId` are
+optional.
 
 An `EvaluationError` MUST carry the exception type name and message as data and
 MUST NOT serialize the exception object. The message can contain candidate
 values: it is excluded from text rendering, but it is part of the serialized
-form, which callers MUST treat as sensitive.
+form, which callers MUST treat as sensitive. Equality and hash codes of
+`EvaluationError` and `TranslationError` MUST ignore the exception object, so an
+error equals its deserialized copy.
 
 ## 12. Candidate nullability
 
