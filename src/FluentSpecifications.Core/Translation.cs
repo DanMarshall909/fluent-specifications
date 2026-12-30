@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.Json.Serialization;
+
 namespace FluentSpecifications;
 
 public interface ISpecTranslator<T, TPlan>
@@ -30,6 +33,30 @@ public sealed record TranslationError
     public string NodePath { get; }
 
     public string? RuleId { get; }
+
+    /// <summary>
+    /// The provider exception behind this error, when there is one. It can name expressions
+    /// and model details, so it is not serialized, printed, or compared.
+    /// </summary>
+    [JsonIgnore]
+    public Exception? Exception { get; init; }
+
+    /// <inheritdoc />
+    public bool Equals(TranslationError? other) =>
+        other is not null &&
+        Code == other.Code &&
+        Message == other.Message &&
+        NodePath == other.NodePath &&
+        RuleId == other.RuleId;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Code, Message, NodePath, RuleId);
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"Code = {Code}, Message = {Message}, NodePath = {NodePath}, RuleId = {RuleId}");
+        return true;
+    }
 }
 
 public sealed class Preparation<TPlan>
@@ -94,10 +121,25 @@ public sealed class Preparation<TPlan>
 public sealed class SpecificationTranslationException : Exception
 {
     internal SpecificationTranslationException(IReadOnlyList<TranslationError> errors)
-        : base($"Specification translation failed with {errors.Count} error(s).")
+        : base($"Specification translation failed with {errors.Count} error(s).", Cause(errors))
     {
         Errors = errors;
     }
 
     public IReadOnlyList<TranslationError> Errors { get; }
+
+    private static Exception? Cause(IReadOnlyList<TranslationError> errors)
+    {
+        var causes = errors
+            .Select(error => error.Exception)
+            .OfType<Exception>()
+            .ToArray();
+
+        return causes.Length switch
+        {
+            0 => null,
+            1 => causes[0],
+            _ => new AggregateException(causes)
+        };
+    }
 }

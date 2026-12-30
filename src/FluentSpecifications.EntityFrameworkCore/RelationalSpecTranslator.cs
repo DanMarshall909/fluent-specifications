@@ -46,6 +46,12 @@ public sealed class RelationalSpecTranslator<T> :
         }
         catch (Exception exception) when (IsTranslationException(exception))
         {
+            // Probe the bare set first: if it fails, no rule is at fault.
+            if (ProbeEntitySet() is { } unqueryable)
+            {
+                return Preparation<Expression<Func<T, bool>>>.Failed([unqueryable]);
+            }
+
             var leafErrors = Inspect(specification, "$", PreflightLeaf);
             if (leafErrors.Count > 0)
             {
@@ -58,6 +64,9 @@ public sealed class RelationalSpecTranslator<T> :
                     EntityFrameworkTranslationErrorCodes.CompositionTranslationFailed,
                     "EF Core could not translate the composed specification.",
                     "$")
+                {
+                    Exception = exception
+                }
             ]);
         }
     }
@@ -73,6 +82,25 @@ public sealed class RelationalSpecTranslator<T> :
                 nodePath,
                 rule.Id)
             : null;
+
+    private TranslationError? ProbeEntitySet()
+    {
+        try
+        {
+            _ = _context.Set<T>().ToQueryString();
+            return null;
+        }
+        catch (Exception exception) when (IsTranslationException(exception))
+        {
+            return new TranslationError(
+                EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable,
+                $"EF Core cannot query the '{typeof(T).Name}' entity set. See the inner exception.",
+                "$")
+            {
+                Exception = exception
+            };
+        }
+    }
 
     private TranslationError? PreflightLeaf(
         RuleDescriptor rule,
@@ -90,7 +118,10 @@ public sealed class RelationalSpecTranslator<T> :
                 EntityFrameworkTranslationErrorCodes.RuleTranslationFailed,
                 $"EF Core could not translate rule '{rule.Name}'.",
                 nodePath,
-                rule.Id);
+                rule.Id)
+            {
+                Exception = exception
+            };
         }
     }
 
