@@ -13,11 +13,20 @@ public enum DiagnosticMode
     ShortCircuit
 }
 
+/// <summary>Says what a <see cref="RuleFailure"/> describes.</summary>
 public enum RuleFailureKind
 {
+    /// <summary>A rule did not match.</summary>
     Rule,
+
+    /// <summary>None of the alternatives of an Or matched.</summary>
     Alternatives,
-    Negation
+
+    /// <summary>A negated rule matched. The causes say which rules made it match.</summary>
+    Negation,
+
+    /// <summary>A rule matched, and that is why the enclosing negation failed.</summary>
+    Matched
 }
 
 public sealed record CheckOptions(DiagnosticMode Mode)
