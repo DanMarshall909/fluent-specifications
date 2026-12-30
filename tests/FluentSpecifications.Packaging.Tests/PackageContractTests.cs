@@ -100,7 +100,7 @@ public sealed class PackageContractTests
                     "DanMarshall.",
                     StringComparison.Ordinal)
                     ? PackageVersion
-                    : "10.0.11";
+                    : "11.0.1";
                 Assert.Equal(expectedVersion, dependencies[dependency]);
             }
         }
@@ -122,10 +122,10 @@ public sealed class PackageContractTests
             var artifact = Packages.Value[expectation.PackageId];
 
             Assert.Contains(
-                $"lib/net10.0/{expectation.AssemblyName}.dll",
+                $"lib/net11.0/{expectation.AssemblyName}.dll",
                 artifact.Entries);
             Assert.Contains(
-                $"lib/net10.0/{expectation.AssemblyName}.xml",
+                $"lib/net11.0/{expectation.AssemblyName}.xml",
                 artifact.Entries);
             Assert.Contains("README.md", artifact.Entries);
             Assert.True(
@@ -190,8 +190,8 @@ public sealed class PackageContractTests
             $$"""
               <Project Sdk="Microsoft.NET.Sdk">
                 <PropertyGroup>
-                  <TargetFramework>net10.0</TargetFramework>
-                  <LangVersion>14.0</LangVersion>
+                  <TargetFramework>net11.0</TargetFramework>
+                  <LangVersion>15.0</LangVersion>
                   <Nullable>enable</Nullable>
                   <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                   <NuGetAudit>false</NuGetAudit>
