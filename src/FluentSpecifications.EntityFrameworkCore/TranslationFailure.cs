@@ -7,4 +7,8 @@ internal static class TranslationFailure
     // an expression that does not fit, for example when a rule passes a row to a delegate.
     public static bool Is(Exception exception) =>
         exception is InvalidOperationException or NotSupportedException or ArgumentException;
+
+    /// <summary>Names the captured member that could not be read, if that is what went wrong.</summary>
+    public static string Detail(Exception exception) =>
+        CapturedReadException.MemberBehind(exception) is { } member ? $" Reading '{member}' failed." : "";
 }

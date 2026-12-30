@@ -38,7 +38,8 @@ internal static class EvasiveRules
     ];
 
     /// <summary>
-    /// Rules that change their answer after a number of evaluations. Inspection alone misses them.
+    /// Rules that change their answer after a number of evaluations. Inspection alone would miss them
+    /// if EF Core read the captured values again.
     /// </summary>
     public static readonly string[] Changing =
     [
@@ -47,8 +48,17 @@ internal static class EvasiveRules
         "helper",
         "delegate",
         "query object",
+        "getter typed as object",
+        "getter of a predicate",
         "captured variable",
+        "captured field",
+        "captured predicate",
         "captured list",
+        "captured array",
+        "captured dictionary",
+        "captured queue",
+        "captured list typed as IReadOnlyList",
+        "query inside a captured query",
         "reducible extension"
     ];
 
@@ -117,11 +127,24 @@ internal static class EvasiveRules
         Func<IQueryable<Account>> factory = turncoat.Next;
         IQueryable<Account> variable = context.Accounts;
         var list = new List<IQueryable<Account>> { context.Accounts };
+        var array = new[] { variable };
+        var dictionary = new Dictionary<string, IQueryable<Account>> { [TenantFilter] = variable };
+        var queue = new Queue<IQueryable<Account>>([variable]);
+        IReadOnlyList<IQueryable<Account>> readOnlyList = list;
+        var holder = new TenantRules.QueryHolder { Query = variable };
+        Expression<Func<Account, bool>> predicate = account => account.Id > 0;
         IQueryable<Account> query = new TurncoatQuery(turncoat);
+        var outer = context.Accounts.Where(account => turncoat.Property.Any(peer => peer.Id == account.Id));
         Func<int> swap = () =>
         {
             variable = turncoat.Next();
             list[0] = variable;
+            array[0] = variable;
+            dictionary[TenantFilter] = variable;
+            queue.Clear();
+            queue.Enqueue(variable);
+            holder.Query = variable;
+            predicate = turncoat.Predicate;
             return 0;
         };
 
@@ -135,8 +158,25 @@ internal static class EvasiveRules
             "query object" => account => query.Any(peer => peer.Id == account.Id),
             "captured variable" => account =>
                 account.Id > swap() && variable.Any(peer => peer.Id == account.Id),
+            "getter typed as object" => account =>
+                ((IQueryable<Account>)turncoat.Boxed).Any(peer => peer.Id == account.Id),
+            "getter of a predicate" => account =>
+                context.Accounts.Where(turncoat.Predicate).Any(peer => peer.Id == account.Id),
+            "captured field" => account =>
+                account.Id > swap() && holder.Query!.Any(peer => peer.Id == account.Id),
+            "captured predicate" => account =>
+                account.Id > swap() && context.Accounts.Where(predicate).Any(peer => peer.Id == account.Id),
             "captured list" => account =>
                 account.Id > swap() && list[0].Any(peer => peer.Id == account.Id),
+            "captured array" => account =>
+                account.Id > swap() && array[0].Any(peer => peer.Id == account.Id),
+            "captured dictionary" => account =>
+                account.Id > swap() && dictionary[TenantFilter].Any(peer => peer.Id == account.Id),
+            "captured queue" => account =>
+                account.Id > swap() && queue.Peek().Any(peer => peer.Id == account.Id),
+            "captured list typed as IReadOnlyList" => account =>
+                account.Id > swap() && readOnlyList[0].Any(peer => peer.Id == account.Id),
+            "query inside a captured query" => account => outer.Any(peer => peer.Id == account.Id),
             "reducible extension" => AnyIn(new TurncoatExtension(turncoat)),
             _ => throw new ArgumentOutOfRangeException(nameof(route))
         };
@@ -246,6 +286,17 @@ internal static class EvasiveRules
         private int _evaluations;
 
         public IQueryable<Account> Property => Next();
+
+        public object Boxed => Next();
+
+        public Expression<Func<Account, bool>> Predicate
+        {
+            get
+            {
+                var query = Next();
+                return account => query.Any(peer => peer.Id == account.Id);
+            }
+        }
 
         public IQueryable<Account> ThrowingProperty => _evaluations++ < honest
             ? throw new InvalidOperationException("Not yet.")

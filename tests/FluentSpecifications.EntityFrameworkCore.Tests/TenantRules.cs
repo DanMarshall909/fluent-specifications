@@ -269,7 +269,7 @@ internal static class TenantRules
 
     internal sealed class QueryHolder
     {
-        public required IQueryable<Account> Query { get; init; }
+        public required IQueryable<Account> Query { get; set; }
     }
 
     private static class Statics
@@ -357,9 +357,6 @@ internal static class TenantRules
             Invocations++;
             return context.Unfiltered;
         }
-
-        public IQueryable<Account> ChangesItsAnswer(TenantDbContext context) =>
-            ++Invocations >= 2 ? context.Unfiltered : context.Accounts;
 
         public IEnumerable<Account> Sequence(TenantDbContext context) => Unfiltered(context);
 

@@ -38,6 +38,7 @@ public sealed class RelationalSpecTranslator<T> :
     /// <summary>
     /// Translates a rule without executing it. The guarantee about global query filters covers the
     /// queries that the repository and executor run, not a query that you build from this plan.
+    /// The plan keeps the captured queries, predicates, and sequences that it was prepared with.
     /// </summary>
     public Preparation<Expression<Func<T, bool>>> Prepare(Spec<T> specification)
     {
@@ -59,13 +60,32 @@ public sealed class RelationalSpecTranslator<T> :
             return Preparation<Expression<Func<T, bool>>>.Failed([refused]);
         }
 
-        var bypasses = Inspect(specification, "$", InspectLeaf);
-        if (bypasses.Count > 0)
+        // The same rule can occur more than once. Its captured values are still read only once.
+        var pinned = new Dictionary<Expression<Func<T, bool>>, Expression<Func<T, bool>>>(
+            ReferenceEqualityComparer.Instance);
+        var refusals = Inspect(specification, "$", (rule, predicate, nodePath) =>
         {
-            return Preparation<Expression<Func<T, bool>>>.Failed(bypasses);
+            if (pinned.ContainsKey(predicate))
+            {
+                return null;
+            }
+
+            var error = _filters.Inspect(predicate, Subject(rule), nodePath, rule.Id, out var safe);
+            if (error is null)
+            {
+                pinned.Add(predicate, safe);
+            }
+
+            return error;
+        });
+        if (refusals.Count > 0)
+        {
+            return Preparation<Expression<Func<T, bool>>>.Failed(refusals);
         }
 
-        var expression = _expressionTranslator.Prepare(specification).GetPlanOrThrow();
+        var expression = _expressionTranslator
+            .Prepare(specification.Accept(new LeafReplacer(pinned)))
+            .GetPlanOrThrow();
         try
         {
             _ = _filters.Set<T>().Where(expression).ToQueryString();
@@ -79,7 +99,10 @@ public sealed class RelationalSpecTranslator<T> :
                 return Preparation<Expression<Func<T, bool>>>.Failed([unqueryable]);
             }
 
-            var leafErrors = Inspect(specification, "$", PreflightLeaf);
+            var leafErrors = Inspect(
+                specification,
+                "$",
+                (rule, predicate, nodePath) => PreflightLeaf(rule, pinned[predicate], nodePath));
             if (leafErrors.Count > 0)
             {
                 return Preparation<Expression<Func<T, bool>>>.Failed(leafErrors);
@@ -115,12 +138,6 @@ public sealed class RelationalSpecTranslator<T> :
             return Unqueryable(exception);
         }
     }
-
-    private TranslationError? InspectLeaf(
-        RuleDescriptor rule,
-        Expression<Func<T, bool>> predicate,
-        string nodePath) =>
-        _filters.Inspect(predicate, Subject(rule), nodePath, rule.Id);
 
     private TranslationError? ProbeEntitySet()
     {
@@ -161,7 +178,7 @@ public sealed class RelationalSpecTranslator<T> :
         {
             return new TranslationError(
                 EntityFrameworkTranslationErrorCodes.RuleTranslationFailed,
-                $"EF Core could not translate rule '{rule.Name}'.",
+                $"EF Core could not translate rule '{rule.Name}'.{TranslationFailure.Detail(exception)}",
                 nodePath,
                 rule.Id)
             {
@@ -177,6 +194,28 @@ public sealed class RelationalSpecTranslator<T> :
         string nodePath,
         Func<RuleDescriptor, Expression<Func<T, bool>>, string, TranslationError?> inspectLeaf) =>
         specification.Accept(new LeafInspector(nodePath, inspectLeaf));
+
+    /// <summary>Rebuilds a specification around other predicates.</summary>
+    private sealed class LeafReplacer(
+        IReadOnlyDictionary<Expression<Func<T, bool>>, Expression<Func<T, bool>>> replacements) :
+        ISpecVisitor<T, Spec<T>>
+    {
+        public Spec<T> VisitAlways() => Spec.Always<T>();
+
+        public Spec<T> VisitNever() => Spec.Never<T>();
+
+        public Spec<T> VisitLeaf(RuleDescriptor rule, Expression<Func<T, bool>> predicate) =>
+            Spec.Define(rule.Id, rule.Name, replacements[predicate]);
+
+        // Names do not reach the query.
+        public Spec<T> VisitNamed(RuleDescriptor rule, Spec<T> child) => child.Accept(this);
+
+        public Spec<T> VisitAnd(Spec<T> left, Spec<T> right) => left.Accept(this).And(right.Accept(this));
+
+        public Spec<T> VisitOr(Spec<T> left, Spec<T> right) => left.Accept(this).Or(right.Accept(this));
+
+        public Spec<T> VisitNot(Spec<T> child) => child.Accept(this).Not;
+    }
 
     private sealed class LeafInspector(
         string nodePath,

@@ -108,6 +108,7 @@ public sealed class TenantIsolationTests
             foreach (var route in EvasiveRules.Changing)
             {
                 routes.Add(route, true);
+                routes.Add(route, false);
             }
 
             return routes;
@@ -115,8 +116,7 @@ public sealed class TenantIsolationTests
     }
 
     /// <summary>
-    /// The guarantee. With the guard, no route reaches another tenant's row. Without it, inspection
-    /// stops every route that gives the same answer each time.
+    /// The guarantee. No route reaches another tenant's row, with the guard or without it.
     /// </summary>
     [Theory]
     [MemberData(nameof(EveryRoute))]
@@ -250,26 +250,6 @@ public sealed class TenantIsolationTests
         Assert.Empty(database.Commands.Executed);
     }
 
-    [Theory]
-    [InlineData("getter", MostHonestEvaluations)]
-    [InlineData("captured variable", 1)]
-    public async Task Inspection_alone_misses_a_rule_that_changes_its_answer(string route, int honest)
-    {
-        // This is the documented limit of running without the guard, and the reason for it.
-        await using var database = await TenantDatabase.CreateAsync(isGuarded: false);
-        var leaked = false;
-        for (var evaluations = 0; evaluations <= honest; evaluations++)
-        {
-            var results = await RepositoryOperations.RunAsync(
-                database,
-                Unguarded(database),
-                () => EvasiveRules.ChangingRule(route, database.Context, evaluations));
-            leaked |= results.Any(result => result.AccountIds.Contains(OtherAccountId));
-        }
-
-        Assert.True(leaked);
-    }
-
     [Fact]
     public async Task A_plan_compiled_outside_the_repository_is_not_reused_for_a_rule()
     {
@@ -335,14 +315,14 @@ public sealed class TenantIsolationTests
         var plain = context.Accounts.AsNoTracking().Where(RealisticRules.Rule(name, context));
         _ = plain.ToQueryString();
         Assert.Equal([OwnAccountId], (await plain.ToListAsync()).Select(account => account.Id));
-        var commands = database.Commands.Executed.Count;
+        var commands = database.Commands.Executed.ToArray();
 
         var results = await RepositoryOperations.RunAsync(
             database,
             new EntityFrameworkRepository<Account>(context),
             () => RealisticRules.Rule(name, context));
 
-        Assert.Equal(commands, results[0].Commands);
+        Assert.Equal(commands, results[0].Sql);
         Assert.All(results, result => Assert.Equal((null, OwnAccountId), (result.Code, result.AccountIds.Single())));
     }
 
@@ -459,31 +439,6 @@ public sealed class TenantIsolationTests
         Assert.Equal(
             withoutTheLibrary,
             (database.Commands.Executed.Count, probe.Invocations));
-    }
-
-    [Theory]
-    [InlineData(true, 0)]
-    [InlineData(false, 1)]
-    public async Task Inspection_reads_a_property_once_and_only_without_the_guard(bool isGuarded, int reads)
-    {
-        await using var database = await TenantDatabase.CreateAsync(isGuarded);
-        var context = database.Context;
-        var probe = new Probe { Source = context.Accounts };
-        var rule = Spec.Define<Account>(
-            "account.twice",
-            "Twice",
-            account => probe.Counted.Any(peer => peer.Id == account.Id) &&
-                probe.Counted.Any(peer => peer.TenantId == account.TenantId));
-        var query = context.Accounts.Where(account =>
-            probe.Counted.Any(peer => peer.Id == account.Id) &&
-            probe.Counted.Any(peer => peer.TenantId == account.TenantId));
-        _ = query.ToQueryString();
-        var readsByEntityFramework = probe.Reset();
-
-        Assert.True(new RelationalSpecTranslator<Account>(context, MissingQueryFilterGuard.InspectRulesOnly)
-            .Prepare(rule).IsSuccess);
-
-        Assert.Equal(readsByEntityFramework + reads, probe.Invocations);
     }
 
     [Fact]
