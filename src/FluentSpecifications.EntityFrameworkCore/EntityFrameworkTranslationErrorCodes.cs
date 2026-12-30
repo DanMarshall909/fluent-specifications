@@ -8,6 +8,12 @@ public static class EntityFrameworkTranslationErrorCodes
     /// <summary>The context does not use a relational provider.</summary>
     public const string ProviderNotRelational = "ef-core-provider-not-relational";
 
+    /// <summary>
+    /// The entity set cannot be queried at all, for example because the type is not mapped
+    /// or its global query filter cannot be translated. No rule is at fault.
+    /// </summary>
+    public const string EntitySetUnqueryable = "ef-core-entity-set-unqueryable";
+
     /// <summary>EF Core could not translate one rule.</summary>
     public const string RuleTranslationFailed = "ef-core-translation-failed";
 

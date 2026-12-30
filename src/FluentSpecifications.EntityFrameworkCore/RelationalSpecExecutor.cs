@@ -137,6 +137,9 @@ public sealed class RelationalSpecExecutor<T>
                     EntityFrameworkTranslationErrorCodes.SearchTranslationFailed,
                     "EF Core could not translate the complete search.",
                     "$")
+                {
+                    Exception = exception
+                }
             ]).GetPlanOrThrow();
         }
     }
@@ -212,7 +215,10 @@ public sealed class RelationalSpecExecutor<T>
                 errors.Add(new TranslationError(
                     EntityFrameworkTranslationErrorCodes.SortTranslationFailed,
                     $"EF Core could not translate sort field '{ordering[index].Field.Name}'.",
-                    $"$.sort[{index}]"));
+                    $"$.sort[{index}]")
+                {
+                    Exception = exception
+                });
             }
         }
 
