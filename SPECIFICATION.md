@@ -182,7 +182,6 @@ public static partial class OrderRules
             .And.Not(Cancelled)
             .Named(
                 id: "order.can-ship",
-                name: "Can ship",
                 failure: "The order is not ready to ship.");
 }
 ```
@@ -210,6 +209,9 @@ an ID.
 
 It MUST allow optional failure metadata including a safe human message, a
 machine-readable code, a domain path, and non-sensitive context.
+
+`Named` MUST require a stable, non-empty rule ID and MUST name the rule the same
+way when no name is given: `CanShip` is named `Can ship`.
 
 `Named` MUST wrap a rule without discarding its child tree. It establishes a
 domain boundary for default rendering and diagnostics while retaining the
@@ -377,11 +379,12 @@ public sealed class Spec<T>
 
     public Spec<T> Named(
         string id,
-        string name,
+        string? name = null,
         string? failure = null,
         string? code = null,
         string? path = null,
-        IReadOnlyDictionary<string, object?>? context = null);
+        IReadOnlyDictionary<string, object?>? context = null,
+        [CallerMemberName] string declaringMember = "");
 }
 
 public delegate Spec<T> SpecConnector<T>(Spec<T> right);

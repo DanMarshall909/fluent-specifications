@@ -108,8 +108,7 @@ public static Spec<Order> CanShip =>
         .And.Not(Suspended)
         .Named(
             "order.can-ship",
-            "Can ship",
-            "The order is not ready to ship.");
+            failure: "The order is not ready to ship.");
 ```
 
 The generator supplies the domain property:

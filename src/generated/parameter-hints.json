@@ -630,14 +630,6 @@
     {
       "offset": 144,
       "name": "id"
-    },
-    {
-      "offset": 174,
-      "name": "name"
-    },
-    {
-      "offset": 198,
-      "name": "failure"
     }
   ],
   "P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.Paid": [

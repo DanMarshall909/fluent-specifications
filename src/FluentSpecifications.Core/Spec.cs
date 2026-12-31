@@ -62,15 +62,23 @@ public sealed class Spec<T>
         };
     }
 
+    /// <summary>
+    /// Wraps this rule in a named rule with an ID of its own. Without a name it is named
+    /// after the property or method that declares it, as <see cref="Spec.For{T}(string, Expression{Func{T, bool}}, string?, string?, string?, IReadOnlyDictionary{string, object?}?, string)"/>
+    /// names a rule: a rule declared by <c>CanShip</c> is named <c>Can ship</c>.
+    /// </summary>
+    /// <remarks>The compiler supplies <c>declaringMember</c>.</remarks>
     public Spec<T> Named(
         string id,
-        string name,
+        string? name = null,
         string? failure = null,
         string? code = null,
         string? path = null,
-        IReadOnlyDictionary<string, object?>? context = null)
+        IReadOnlyDictionary<string, object?>? context = null,
+        [CallerMemberName] string declaringMember = "")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        name ??= RuleName.FromMember(declaringMember);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         return new Spec<T>(new NamedNode<T>(
