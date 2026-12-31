@@ -18,6 +18,18 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
 
     private const string ExposeAttribute = "FluentSpecifications.ExposeAttribute";
 
+    private const string RuleIdsClassName = "Ids";
+
+    private const string SpecFactoryType = "FluentSpecifications.Spec";
+
+    private const string SpecType = "FluentSpecifications.Spec<T>";
+
+    private const string DefineRuleMethod = "For";
+
+    private const string NameRuleMethod = "Named";
+
+    private const string RuleIdParameter = "id";
+
     private static readonly SymbolDisplayFormat FullyQualifiedNullableFormat =
         SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
             SymbolDisplayFormat.FullyQualifiedFormat.MiscellaneousOptions |
@@ -152,6 +164,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         var methods = ImmutableArray.CreateBuilder<RuleMethod>();
         var unsupported = ImmutableArray.CreateBuilder<UnsupportedRule>();
         var fields = ImmutableArray.CreateBuilder<FieldModel>();
+        var ruleIds = new RuleIdCollector(context.SemanticModel.Compilation);
 
         foreach (var member in catalog.GetMembers())
         {
@@ -175,6 +188,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                     exposed,
                     exposed && candidate.GetMembers(property.Name).Any(static member => !member.IsStatic),
                     property.Locations.FirstOrDefault()));
+                ruleIds.Record(property);
             }
             else if (member is IFieldSymbol field &&
                      field.IsStatic &&
@@ -196,6 +210,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                     exposed,
                     exposed && candidate.GetMembers(field.Name).Any(static member => !member.IsStatic),
                     field.Locations.FirstOrDefault()));
+                ruleIds.Record(field);
             }
             else if (member is IMethodSymbol method &&
                      method.MethodKind == MethodKind.Ordinary &&
@@ -225,6 +240,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 methods.Add(new RuleMethod(
                     method.Name,
                     method.Parameters.Select(CreateParameter).ToImmutableArray()));
+                ruleIds.Record(method);
             }
         }
 
@@ -283,6 +299,9 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             properties.ToImmutable(),
             methods.ToImmutable(),
             fields.ToImmutable(),
+            catalog.GetMembers(RuleIdsClassName).IsEmpty
+                ? ruleIds.ToImmutable()
+                : ImmutableArray<RuleId>.Empty,
             unsupported.ToImmutable(),
             generateSearch,
             searchConflicts,
@@ -583,11 +602,40 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             source.AppendLine("    }");
         }
 
+        EmitRuleIds(source, catalog);
+
         source.AppendLine("}");
 
         context.AddSource(
             $"{Sanitize(catalog.QualifiedName)}.Specifications.g.cs",
             SourceText.From(source.ToString(), Encoding.UTF8));
+    }
+
+    private static void EmitRuleIds(StringBuilder source, CatalogModel catalog)
+    {
+        if (catalog.RuleIds.IsEmpty)
+        {
+            return;
+        }
+
+        source.AppendLine();
+        source.AppendLine("    /// <summary>The stable ID of each rule in this catalog that declares a constant ID.</summary>");
+        source.Append("    public static class ").AppendLine(RuleIdsClassName);
+        source.AppendLine("    {");
+
+        foreach (var ruleId in catalog.RuleIds)
+        {
+            source.Append("        /// <summary>The stable ID of the ")
+                .Append(ruleId.Name)
+                .AppendLine(" rule.</summary>");
+            source.Append("        public const string ")
+                .Append(Escape(ruleId.Name))
+                .Append(" = ")
+                .Append(SymbolDisplay.FormatLiteral(ruleId.Id, quote: true))
+                .AppendLine(";");
+        }
+
+        source.AppendLine("    }");
     }
 
     private static string ParameterDeclaration(ParameterModel parameter) =>
@@ -815,6 +863,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             ImmutableArray<RuleProperty> properties,
             ImmutableArray<RuleMethod> methods,
             ImmutableArray<FieldModel> fields,
+            ImmutableArray<RuleId> ruleIds,
             ImmutableArray<UnsupportedRule> unsupportedRules,
             bool generateSearch,
             ImmutableArray<string> searchConflicts,
@@ -830,6 +879,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             Properties = properties;
             Methods = methods;
             Fields = fields;
+            RuleIds = ruleIds;
             UnsupportedRules = unsupportedRules;
             GenerateSearch = generateSearch;
             SearchConflicts = searchConflicts;
@@ -854,6 +904,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
 
         public ImmutableArray<FieldModel> Fields { get; }
 
+        public ImmutableArray<RuleId> RuleIds { get; }
+
         public ImmutableArray<UnsupportedRule> UnsupportedRules { get; }
 
         public bool GenerateSearch { get; }
@@ -865,6 +917,129 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         public bool IsValid { get; }
 
         public Location? Location { get; }
+    }
+
+    private sealed class RuleId
+    {
+        public RuleId(string name, string id)
+        {
+            Name = name;
+            Id = id;
+        }
+
+        public string Name { get; }
+
+        public string Id { get; }
+    }
+
+    /// <summary>
+    /// Reads the ID each rule declares for itself, so that it can be offered as a constant.
+    /// A rule has a constant only when its member returns a <c>Spec.For</c> or <c>Named</c>
+    /// call whose ID the compiler can evaluate, and overloads agree on it.
+    /// </summary>
+    private sealed class RuleIdCollector
+    {
+        private readonly Compilation _compilation;
+        private readonly List<string> _names = new();
+        private readonly Dictionary<string, string?> _ids = new(StringComparer.Ordinal);
+
+        public RuleIdCollector(Compilation compilation)
+        {
+            _compilation = compilation;
+        }
+
+        public void Record(ISymbol rule)
+        {
+            var id = DeclaredId(rule);
+
+            if (!_ids.TryGetValue(rule.Name, out var known))
+            {
+                _names.Add(rule.Name);
+                _ids.Add(rule.Name, id);
+                return;
+            }
+
+            if (!string.Equals(known, id, StringComparison.Ordinal))
+            {
+                _ids[rule.Name] = null;
+            }
+        }
+
+        public ImmutableArray<RuleId> ToImmutable() =>
+            _names
+                .Where(name => _ids[name] is not null)
+                .Select(name => new RuleId(name, _ids[name]!))
+                .ToImmutableArray();
+
+        private string? DeclaredId(ISymbol rule)
+        {
+            foreach (var reference in rule.DeclaringSyntaxReferences)
+            {
+                if (Unwrap(ReturnedExpression(reference.GetSyntax())) is not InvocationExpressionSyntax invocation)
+                {
+                    continue;
+                }
+
+                var model = _compilation.GetSemanticModel(invocation.SyntaxTree);
+                if (model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol method ||
+                    !DeclaresRuleId(method))
+                {
+                    continue;
+                }
+
+                var arguments = invocation.ArgumentList.Arguments;
+                for (var index = 0; index < arguments.Count; index++)
+                {
+                    var name = arguments[index].NameColon?.Name.Identifier.ValueText ??
+                        (index < method.Parameters.Length ? method.Parameters[index].Name : null);
+
+                    if (name == RuleIdParameter &&
+                        model.GetConstantValue(arguments[index].Expression) is { HasValue: true, Value: string id } &&
+                        !string.IsNullOrWhiteSpace(id))
+                    {
+                        return id;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static bool DeclaresRuleId(IMethodSymbol method) =>
+            (method.Name == DefineRuleMethod &&
+             method.ContainingType.ToDisplayString() == SpecFactoryType) ||
+            (method.Name == NameRuleMethod &&
+             method.ContainingType.OriginalDefinition.ToDisplayString() == SpecType);
+
+        private static ExpressionSyntax? ReturnedExpression(SyntaxNode declaration) => declaration switch
+        {
+            PropertyDeclarationSyntax property => property.ExpressionBody?.Expression ??
+                ReturnedExpression(property.AccessorList?.Accessors
+                    .FirstOrDefault(static accessor => accessor.IsKind(SyntaxKind.GetAccessorDeclaration))),
+            MethodDeclarationSyntax method => method.ExpressionBody?.Expression ?? OnlyReturn(method.Body),
+            VariableDeclaratorSyntax field => field.Initializer?.Value,
+            _ => null
+        };
+
+        private static ExpressionSyntax? ReturnedExpression(AccessorDeclarationSyntax? getter) =>
+            getter?.ExpressionBody?.Expression ?? OnlyReturn(getter?.Body);
+
+        private static ExpressionSyntax? OnlyReturn(BlockSyntax? body)
+        {
+            var returns = body?.Statements.OfType<ReturnStatementSyntax>().ToArray();
+
+            return returns is { Length: 1 } ? returns[0].Expression : null;
+        }
+
+        private static ExpressionSyntax? Unwrap(ExpressionSyntax? expression)
+        {
+            while (expression is ParenthesizedExpressionSyntax parenthesized)
+            {
+                expression = parenthesized.Expression;
+            }
+
+            return expression;
+        }
     }
 
     private sealed class FieldModel

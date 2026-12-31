@@ -541,6 +541,12 @@
     }
   ],
   "M:FluentSpecifications.Generator.IntegrationTests.GeneratedDslTests.Zero_argument_rules_compose_without_parentheses": [],
+  "M:FluentSpecifications.Generator.IntegrationTests.GeneratedRuleIdTests.A_rule_property_has_a_constant_holding_its_id": [
+    {
+      "offset": 120,
+      "name": "rule"
+    }
+  ],
   "M:FluentSpecifications.Generator.IntegrationTests.RuleCachingTests.A_rule_property_that_reads_ambient_state_is_frozen_at_first_connector_use": [],
   "M:FluentSpecifications.Generator.IntegrationTests.RuleCachingTests.A_value_passed_as_an_argument_is_read_every_time": [
     {
