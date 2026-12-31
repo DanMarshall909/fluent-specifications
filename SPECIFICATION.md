@@ -302,6 +302,11 @@ whose ID is a compile-time constant. Overloads that declare different IDs have
 none. The generator MUST NOT emit `Ids` for a catalog that declares a member of
 that name.
 
+A rule ID identifies one rule to a log, a client mapping or a test. The
+generator MUST warn (`FSPEC008`) at each declaration when rules in different
+catalogs of one compilation declare the same constant ID. Overloads of one rule
+in one catalog MAY share an ID.
+
 ### 6.1 Domain properties
 
 `[Expose]` on a zero-argument rule MUST generate a Boolean extension property on

@@ -55,6 +55,10 @@ whose ID is a literal or a constant. A composite without an ID of its own has
 none, and neither do overloads that declare different IDs. A catalog that
 already declares its own `Ids` member is left alone.
 
+An ID tells rules apart, so the generator warns with `FSPEC008` when rules in
+two catalogs of the same project declare the same one. Overloads of a rule in
+one catalog can share an ID.
+
 Prefer names that describe the positive condition naturally:
 
 | Prefer | Avoid |

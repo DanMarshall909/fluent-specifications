@@ -45,12 +45,12 @@ public static partial class QuickStartRules
 {
     public static Spec<QuickStartOrder> Paid =>
         Spec.For<QuickStartOrder>(
-            "order.paid",
+            "quick-start-order.paid",
             order => order.Paid);
 
     public static Spec<QuickStartOrder> Priority =>
         Spec.For<QuickStartOrder>(
-            "order.priority",
+            "quick-start-order.priority",
             order => order.Priority);
 }
 ```
