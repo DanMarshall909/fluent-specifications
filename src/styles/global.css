@@ -173,8 +173,8 @@ h3 {
 }
 
 .hero h1 {
-  max-width: 11ch;
-  font-size: clamp(3.2rem, 7vw, 6.25rem);
+  max-width: 16ch;
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
 }
 
 .hero-lead {
