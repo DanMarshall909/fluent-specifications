@@ -1,0 +1,388 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#2b2d30"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Reference and boundaries · Fluent Specifications</title><meta name="description" content="Review the public concepts, generated syntax, package responsibilities, diagnostics, translation errors, and deliberate non-goals of version one."><link rel="canonical" href="https://fluent-specifications.danmarshall.dev/docs/reference/"><meta property="og:type" content="website"><meta property="og:site_name" content="Fluent Specifications"><meta property="og:title" content="Reference and boundaries · Fluent Specifications"><meta property="og:description" content="Review the public concepts, generated syntax, package responsibilities, diagnostics, translation errors, and deliberate non-goals of version one."><meta property="og:url" content="https://fluent-specifications.danmarshall.dev/docs/reference/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Reference and boundaries · Fluent Specifications"><meta name="twitter:description" content="Review the public concepts, generated syntax, package responsibilities, diagnostics, translation errors, and deliberate non-goals of version one."><link rel="stylesheet" href="/_astro/BaseLayout.DUXNWZre.css"></head><body><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="site-shell header-inner"><a class="brand" href="/" aria-label="Fluent Specifications home"><img class="brand-mark" src="/logo.svg" alt="" width="32" height="32"><span>Fluent Specifications</span></a><nav class="primary-nav" aria-label="Primary navigation"><a class="active" href="/docs/getting-started/">Docs</a><a href="/docs/ef-core/">EF Core</a><a href="/docs/testing/">Tests</a><a href="https://github.com/DanMarshall909/fluent-specifications">GitHub</a><a href="https://blog.danmarshall.dev">Blog</a></nav></div></header><main id="main-content"><div class="site-shell docs-grid"><aside class="docs-sidebar" aria-label="Documentation navigation"><p class="sidebar-label">Documentation</p><nav><ol><li><a href="/docs/why-specifications/">Why specifications</a></li><li><a href="/docs/getting-started/">Getting started</a></li><li><a href="/docs/defining-rules/">Defining rules</a></li><li><a href="/docs/composition/">Composition</a></li><li><a href="/docs/diagnostics/">Diagnostics</a></li><li><a href="/docs/repositories/">Repository extension</a></li><li><a href="/docs/ef-core/">Entity Framework Core</a></li><li><a href="/docs/testing/">Testing the behavior</a></li><li><a class="active" aria-current="page" href="/docs/reference/">Reference and boundaries</a></li><li><a href="/docs/prior-art/">Prior art and design lineage</a></li><li><a href="/docs/migrating/">Migrating</a></li></ol></nav></aside><article class="doc-article"><header class="doc-header"><p class="eyebrow">Reference</p><h1>Reference and boundaries</h1><p class="doc-lead">Review the public concepts, generated syntax, package responsibilities, diagnostics, translation errors, and deliberate non-goals of version one.</p></header><div class="prose"><p>Fluent Specifications keeps a narrow center: an immutable, named Boolean tree
+over one candidate type. The surrounding packages add syntax, diagnostics, and
+infrastructure translation without changing that meaning.</p>
+<h2 id="core-concepts">Core concepts</h2>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+<td>Immutable Boolean rule and composition surface</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code></td>
+<td>Create a named leaf from an expression</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Always</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;()</span></code></td>
+<td>Explicit rule that always passes</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Never</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;()</span></code></td>
+<td>Explicit rule that never passes</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">AllOf</span></code></td>
+<td>Conjunction over a single immutable snapshot</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">AnyOf</span></code></td>
+<td>Disjunction over a single immutable snapshot</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">Matches</span></code></td>
+<td>Fast, short-circuiting in-memory Boolean evaluation</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">Check</span></code></td>
+<td>Structured complete or short-circuit diagnostics</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">Named</span></code></td>
+<td>Add a domain boundary without discarding child rules</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">Accept</span></code></td>
+<td>Provider-facing traversal over the closed rule tree</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Order</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Search</span></code></td>
+<td>Generated, provider-neutral search entry point</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Order</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Rules</span></code></td>
+<td>Explicit generated rule catalog for dynamic composition</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Order</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Fields</span></code></td>
+<td>Strongly typed generated field catalog</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Search</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+<td>Immutable filter, ordering, and optional paging description</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Page</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+<td>Materialized results plus page and total metadata</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+<td>Optional provider-neutral materializing read contract</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">InMemoryReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+<td>The contract over objects in memory, without database semantics</td>
+</tr>
+</tbody>
+</table>
+<p>The retained node kinds are <code class="inline-code"><span style="color:#66c3cc">Always</span></code>, <code class="inline-code"><span style="color:#66c3cc">Never</span></code>, <code class="inline-code"><span style="color:#66c3cc">Leaf</span></code>, <code class="inline-code"><span style="color:#66c3cc">Named</span></code>, <code class="inline-code"><span style="color:#66c3cc">And</span></code>, <code class="inline-code"><span style="color:#66c3cc">Or</span></code>, and
+<code class="inline-code"><span style="color:#66c3cc">Not</span></code>. <code class="inline-code"><span style="color:#66c3cc">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span></code>, <code class="inline-code"><span style="color:#66c3cc">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span></code>, <code class="inline-code"><span style="color:#66c3cc">AllOf</span></code>, and <code class="inline-code"><span style="color:#66c3cc">AnyOf</span></code> are construction conveniences
+that normalize to those nodes.</p>
+<h2 id="generated-language">Generated language</h2>
+<table>
+<thead>
+<tr>
+<th>Catalog member</th>
+<th>Generated connector form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">HighPriority</span></code></td>
+<td><code class="inline-code"><span style="color:#BDBDBD">rule.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">HighPriority</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">Suspended</span></code></td>
+<td><code class="inline-code"><span style="color:#BDBDBD">rule.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Suspended</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#39CC9B">WorthAtLeast</span><span style="color:#BDBDBD">(</span><span style="color:#6C95EB">int</span><span style="color:#BDBDBD">)</span></code></td>
+<td><code class="inline-code"><span style="color:#BDBDBD">rule.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">WorthAtLeast</span><span style="color:#BDBDBD">(</span><span style="color:#ED94C0">10_000</span><span style="color:#BDBDBD">)</span></code></td>
+</tr>
+<tr>
+<td>grouped or dynamic rule</td>
+<td><code class="inline-code"><span style="color:#BDBDBD">rule.</span><span style="color:#39CC9B">And</span><span style="color:#BDBDBD">(otherRule)</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Expose</span><span style="color:#BDBDBD">] </span><span style="color:#66c3cc">CanShip</span></code></td>
+<td><code class="inline-code"><span style="color:#BDBDBD">order.</span><span style="color:#66C3CC">CanShip</span></code></td>
+</tr>
+<tr>
+<td>inferred search rule</td>
+<td><code class="inline-code"><span style="color:#c191ff">Order</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Search</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Matching</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">CanShip</span></code></td>
+</tr>
+<tr>
+<td>primary field ordering</td>
+<td><code class="inline-code"><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Sorted</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">By</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">CreatedAt</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Desc</span></code></td>
+</tr>
+<tr>
+<td>tie-break ordering</td>
+<td><code class="inline-code"><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Then</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">By</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Asc</span></code></td>
+</tr>
+<tr>
+<td>one-based page</td>
+<td><code class="inline-code"><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Page</span><span style="color:#BDBDBD">(</span><span style="color:#ED94C0">2</span><span style="color:#BDBDBD">).</span><span style="color:#39CC9B">OfSize</span><span style="color:#BDBDBD">(</span><span style="color:#ED94C0">50</span><span style="color:#BDBDBD">)</span></code></td>
+</tr>
+</tbody>
+</table>
+<p>The first version deliberately does not overload Boolean operators and does not
+implicitly convert between specifications, expressions, delegates, or Boolean
+values.</p>
+<h2 id="project-responsibilities">Project responsibilities</h2>
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Owns</th>
+<th>Must not own</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Core</span></code></td>
+<td>Rule tree, immutable searches, generated-field descriptors, pages, evaluation, diagnostics, traversal contracts</td>
+<td>EF or query-provider types</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Generators</span></code></td>
+<td>Catalog discovery and rule, field, and search extension members</td>
+<td>Runtime query execution</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Expressions</span></code></td>
+<td>Parameter-rebound expression plans</td>
+<td><code class="inline-code"><span style="color:#c191ff">IQueryable</span></code> application</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Repositories</span></code></td>
+<td>Provider-neutral materializing read contract and in-memory implementation</td>
+<td>Provider or deferred-query types</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">EntityFrameworkCore</span></code></td>
+<td>Relational preflight and <code class="inline-code"><span style="color:#c191ff">IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> implementation</td>
+<td>Application repository policy</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Docs</span></code></td>
+<td>Roslyn symbol extraction and Markdown synchronization</td>
+<td>Business-rule execution</td>
+</tr>
+</tbody>
+</table>
+<p>Dependencies point inward. Core has no reference to the repository contract or
+a provider adapter. The repository contract depends only on Core; EF Core
+depends on that contract and supplies one implementation.</p>
+<h2 id="nuget-packages">NuGet packages</h2>
+<p>The 3.1.0 suite publishes four coordinated packages, each with a .NET 10 build and a .NET 11 build:</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Contents</th>
+<th>Direct package dependencies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">DanMarshall</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">FluentSpecifications</span></code></td>
+<td>Core runtime and source generator</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">DanMarshall</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Repositories</span></code></td>
+<td><code class="inline-code"><span style="color:#c191ff">IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> and <code class="inline-code"><span style="color:#c191ff">InMemoryReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+<td>Starter package</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">DanMarshall</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Expressions</span></code></td>
+<td>Parameter-rebound expression translator</td>
+<td>Starter package</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">DanMarshall</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">FluentSpecifications</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">EntityFrameworkCore</span></code></td>
+<td>Relational executor and repository implementation</td>
+<td>Starter, repository, expressions, and EF Core Relational</td>
+</tr>
+</tbody>
+</table>
+<p>The starter package began at 1.0.0 and retains <strong>zero third-party package
+dependencies</strong>. The optional extensions are first published at 2.0.0 and do not
+become transitive dependencies of the starter. Versions 2.0.0 to 3.0.1 of every
+package require .NET 11; .NET 10 is supported again from 3.1.0. Installing the
+EF package brings the repository and expression assemblies plus Microsoft’s
+relational EF Core runtime: EF Core 10 on .NET 10 and EF Core 11 on .NET 11. The starter’s source generator runs in projects that reference it
+directly or through an extension.</p>
+<p>Maintainers select one coordinated SemVer explicitly in every packable project.
+The package-suite script reads each effective <code class="inline-code"><span style="color:#66c3cc">PackageVersion</span></code>, rejects any
+mismatch, and produces all <code>.nupkg</code> and <code>.snupkg</code> artifacts together. Existing
+package lines accept only the immediate next patch, minor, or major transition;
+a new extension may begin at the current suite version.</p>
+<p>Publication is an explicitly dispatched GitHub Actions workflow whose requested
+version must match the projects. Before requesting a credential, it compares
+every package ID with NuGet.org. A version is accepted if it is the next release,
+or if it is already the newest release of that ID, which lets a partly published
+suite resume.</p>
+<p>Running the workflow again for the same version pushes only the missing packages.
+For each package already listed, it first compares the ID, version, dependency
+groups, and file list with the new build, and pushes nothing if they differ.
+Compiled code and symbol packages are not compared or pushed again, so resume
+from the source of the published packages. A package that NuGet.org refuses as a
+duplicate before listing it counts as already published. One refused package does
+not stop the others, and the run ends with a summary of all four.</p>
+<p>The version gate, pack, and publish steps are bash scripts,
+<code>Assert-NextPackageVersion.sh</code>, <code>Pack-PackageSuite.sh</code>, and
+<code>Publish-PackageSuite.sh</code> in <code>eng/</code>, with PowerShell wrappers of the same
+names. The wrappers return the exit code of the bash script instead of throwing,
+so check <code>$LASTEXITCODE</code> after calling one.</p>
+<p>Releases use NuGet.org Trusted Publishing. The publisher requests a short-lived
+OIDC credential immediately before pushing the packages, so no long-lived NuGet
+API key is stored in the repository or its CI settings.</p>
+<h2 id="failure-types">Failure types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">RuleFailure</span></code></td>
+<td>A predicate returned <code class="inline-code"><span style="color:#6C95EB">false</span></code> as a normal business result</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">EvaluationError</span></code></td>
+<td>A predicate threw during diagnostic evaluation</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">SpecificationEvaluationException</span></code></td>
+<td>Fast Boolean evaluation could not produce a result</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">TranslationError</span></code></td>
+<td>Infrastructure could not prepare a provider plan</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">SpecificationTranslationException</span></code></td>
+<td>A failed plan was requested for execution</td>
+</tr>
+</tbody>
+</table>
+<p>Translation errors carry a stable code, node path, and rule ID when a specific
+leaf is responsible. The library’s own message contains rule, sort, member, and
+type names but no candidate or captured values. The attached <code class="inline-code"><span style="color:#c191ff">Exception</span></code> comes
+from the provider, whose text the library does not control: it can contain
+expressions, model details, and values. It is excluded from JSON, <code class="inline-code"><span style="color:#39CC9B">ToString</span><span style="color:#BDBDBD">()</span></code>,
+and equality, but logging the <code class="inline-code"><span style="color:#c191ff">SpecificationTranslationException</span></code> prints it as the
+inner exception.</p>
+<p>The library’s own failures use the rule IDs <code>spec.not</code>, <code>spec.or</code>,
+<code>spec.always</code>, and <code>spec.never</code>, exposed as constants on <code class="inline-code"><span style="color:#c191ff">Spec</span></code>.</p>
+<table>
+<thead>
+<tr>
+<th>Translation code</th>
+<th>Reported by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ef-core-*</code></td>
+<td><a href="/docs/ef-core/#translation-is-checked-before-execution">The EF Core adapter</a></td>
+</tr>
+<tr>
+<td><code>in-memory-sort-field-not-comparable</code></td>
+<td><code class="inline-code"><span style="color:#c191ff">InMemoryReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="generator-diagnostics">Generator diagnostics</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC001</span></code></td>
+<td>The catalog is not a top-level, non-generic, static partial class</td>
+<td>Make the change the message lists: add <code class="inline-code"><span style="color:#6C95EB">static</span></code> or <code class="inline-code"><span style="color:#6C95EB">partial</span></code>, remove type parameters, or move the class out of its containing type</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC002</span></code></td>
+<td>An exposed rule would hide an instance member of the entity</td>
+<td>Rename the rule or the member, or remove <code class="inline-code"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Expose</span><span style="color:#BDBDBD">]</span></code> from the rule</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC003</span></code></td>
+<td>Generated extension properties require C# 14 or later</td>
+<td>Set <code class="inline-code"><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">LangVersion</span><span style="color:#BDBDBD">&gt;</span></code> to 14 or later in the project file</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC004</span></code></td>
+<td>A rule member has a shape the generator cannot represent</td>
+<td>Make the change the message names: remove a property’s <code>set</code> accessor, mark a field <code class="inline-code"><span style="color:#6C95EB">readonly</span></code>, remove a method’s type parameters, or remove <code class="inline-code"><span style="color:#6C95EB">ref</span></code> or <code class="inline-code"><span style="color:#BDBDBD">out</span></code> from the named parameters</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC005</span></code></td>
+<td>More than one catalog generates search language for an entity</td>
+<td>Keep <code class="inline-code"><span style="color:#66c3cc">GenerateSearch</span><span style="color:#BDBDBD"> = </span><span style="color:#6C95EB">true</span></code> on the one catalog that owns the entity’s search and remove it from the others the message names</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC006</span></code></td>
+<td>An entity member would hide <code class="inline-code"><span style="color:#c191ff">Search</span></code>, <code class="inline-code"><span style="color:#66c3cc">Rules</span></code>, or <code class="inline-code"><span style="color:#66c3cc">Fields</span></code></td>
+<td>Rename that member, or remove <code class="inline-code"><span style="color:#66c3cc">GenerateSearch</span><span style="color:#BDBDBD"> = </span><span style="color:#6C95EB">true</span></code> from the catalog</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC007</span></code></td>
+<td>A catalog member uses a name reserved for generated search support</td>
+<td>Rename that member, or remove <code class="inline-code"><span style="color:#66c3cc">GenerateSearch</span><span style="color:#BDBDBD"> = </span><span style="color:#6C95EB">true</span></code> from the catalog</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">FSPEC008</span></code></td>
+<td>Rules in different catalogs declare the same rule ID (a warning)</td>
+<td>Change the ID of one of the rules the message names</td>
+</tr>
+</tbody>
+</table>
+<p>Every message names what is wrong and ends with the change that fixes it, and
+each diagnostic links to this table.</p>
+<p>Search generation is opt-in for 1.x source compatibility. Mark the one catalog
+that owns an entity’s inferred search language with <code class="inline-code"><span style="color:#66c3cc">GenerateSearch</span><span style="color:#BDBDBD"> = </span><span style="color:#6C95EB">true</span></code> on
+its <code class="inline-code"><span style="color:#c191ff">SpecificationSet</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> attribute. Other catalogs keep generating their
+normal specification connectors. Generated fields include effective inherited
+public readable members, while indexers, static members, and inaccessible
+getters are omitted. Existing catalog members named <code class="inline-code"><span style="color:#c191ff">SearchRoot</span></code>, <code class="inline-code"><span style="color:#c191ff">RuleCatalog</span></code>,
+<code class="inline-code"><span style="color:#c191ff">SearchRuleCatalog</span></code>, or <code class="inline-code"><span style="color:#c191ff">FieldCatalog</span></code> are diagnosed because those names are
+reserved for generated support types. If a field name collides with an
+inherited <code class="inline-code"><span style="color:#6C95EB">object</span></code> member on the selector, use the explicit dynamic form
+<code class="inline-code"><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Sorted</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">By</span><span style="color:#BDBDBD">[</span><span style="color:#c191ff">Order</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Fields</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">ToString</span><span style="color:#BDBDBD">]</span></code> or <code class="inline-code"><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Then</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">By</span><span style="color:#BDBDBD">[</span><span style="color:#c191ff">Order</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Fields</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">ToString</span><span style="color:#BDBDBD">]</span></code>.</p>
+<h2 id="deliberate-non-goals">Deliberate non-goals</h2>
+<p>A specification is not a container for:</p>
+<ul>
+<li>sorting, paging, projection, joins, or includes;</li>
+<li>tracking, split-query, caching, or provider flags;</li>
+<li>mutations, commands, or async workflows;</li>
+<li>arbitrary validation UI state;</li>
+<li>a promise that every .NET expression translates everywhere; or</li>
+<li>a CRUD repository framework.</li>
+</ul>
+<p>Those exclusions keep <code class="inline-code"><span style="color:#BDBDBD">a.</span><span style="color:#66C3CC">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">b</span></code> meaningful. Sorting and paging therefore live
+in the separate immutable <code class="inline-code"><span style="color:#c191ff">Search</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> description. Searches still exclude
+projection, joins, includes, tracking, split-query settings, and provider
+objects. The optional <code class="inline-code"><span style="color:#c191ff">IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> contract standardizes only the small
+materializing read surface already represented by specifications and searches.</p>
+<h2 id="current-status">Current status</h2>
+<p>The repository targets .NET 10 and .NET 11 with C# 14. The coordinated 3.1.0 suite keeps the
+starter dependency-free while making the repository contract, expression
+translator, and EF Core implementation independently installable. The
+checked-in specification and executable tests define its behavioral contract.</p>
+</div><nav class="doc-pagination" aria-label="Adjacent documentation"><a href="/docs/testing/"><span>Previous</span><strong>Testing the behavior</strong></a><a class="next" href="/docs/prior-art/"><span>Next</span><strong>Prior art and design lineage</strong></a></nav></article><aside class="page-toc" aria-label="On this page"><p class="sidebar-label">On this page</p><ol><li><a href="#core-concepts">Core concepts</a></li><li><a href="#generated-language">Generated language</a></li><li><a href="#project-responsibilities">Project responsibilities</a></li><li><a href="#nuget-packages">NuGet packages</a></li><li><a href="#failure-types">Failure types</a></li><li><a href="#generator-diagnostics">Generator diagnostics</a></li><li><a href="#deliberate-non-goals">Deliberate non-goals</a></li><li><a href="#current-status">Current status</a></li></ol></aside></div></main><footer class="site-footer"><div class="site-shell footer-inner"><p>Business rules should sound like the business.</p><p>Designed by Dan Marshall. Read more on <a href="https://blog.danmarshall.dev">his blog</a>.</p></div></footer><script type="module">var e=`Copy code`,t=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg>`;for(let n of document.querySelectorAll(`.prose pre, .code-window pre`)){if(n.parentElement?.classList.contains(`code-block`))continue;let r=document.createElement(`div`);r.className=`code-block`,n.before(r),r.append(n);let i=document.createElement(`button`);i.type=`button`,i.className=`copy-button`,i.setAttribute(`aria-label`,e),i.innerHTML=t,i.addEventListener(`click`,async()=>{let r=n.querySelector(`code`)?.textContent??n.textContent??``;try{await navigator.clipboard.writeText(r)}catch{return}i.dataset.copied=`true`,i.setAttribute(`aria-label`,`Copied`),i.innerHTML=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 5" /></svg>`,setTimeout(()=>{delete i.dataset.copied,i.setAttribute(`aria-label`,e),i.innerHTML=t},2e3)}),r.append(i)}</script></body></html>

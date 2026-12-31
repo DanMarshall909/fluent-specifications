@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#2b2d30"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Why specifications · Fluent Specifications</title><meta name="description" content="Learn what the Specification Pattern is, the problem of duplicated business rules that it solves, and what Fluent Specifications removes from its usual cost."><link rel="canonical" href="https://fluent-specifications.danmarshall.dev/docs/why-specifications/"><meta property="og:type" content="website"><meta property="og:site_name" content="Fluent Specifications"><meta property="og:title" content="Why specifications · Fluent Specifications"><meta property="og:description" content="Learn what the Specification Pattern is, the problem of duplicated business rules that it solves, and what Fluent Specifications removes from its usual cost."><meta property="og:url" content="https://fluent-specifications.danmarshall.dev/docs/why-specifications/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Why specifications · Fluent Specifications"><meta name="twitter:description" content="Learn what the Specification Pattern is, the problem of duplicated business rules that it solves, and what Fluent Specifications removes from its usual cost."><link rel="stylesheet" href="/_astro/BaseLayout.DUXNWZre.css"></head><body><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="site-shell header-inner"><a class="brand" href="/" aria-label="Fluent Specifications home"><img class="brand-mark" src="/logo.svg" alt="" width="32" height="32"><span>Fluent Specifications</span></a><nav class="primary-nav" aria-label="Primary navigation"><a class="active" href="/docs/getting-started/">Docs</a><a href="/docs/ef-core/">EF Core</a><a href="/docs/testing/">Tests</a><a href="https://github.com/DanMarshall909/fluent-specifications">GitHub</a><a href="https://blog.danmarshall.dev">Blog</a></nav></div></header><main id="main-content"><div class="site-shell docs-grid"><aside class="docs-sidebar" aria-label="Documentation navigation"><p class="sidebar-label">Documentation</p><nav><ol><li><a class="active" aria-current="page" href="/docs/why-specifications/">Why specifications</a></li><li><a href="/docs/getting-started/">Getting started</a></li><li><a href="/docs/defining-rules/">Defining rules</a></li><li><a href="/docs/composition/">Composition</a></li><li><a href="/docs/diagnostics/">Diagnostics</a></li><li><a href="/docs/repositories/">Repository extension</a></li><li><a href="/docs/ef-core/">Entity Framework Core</a></li><li><a href="/docs/testing/">Testing the behavior</a></li><li><a href="/docs/reference/">Reference and boundaries</a></li><li><a href="/docs/prior-art/">Prior art and design lineage</a></li><li><a href="/docs/migrating/">Migrating</a></li></ol></nav></aside><article class="doc-article"><header class="doc-header"><p class="eyebrow">Start here</p><h1>Why specifications</h1><p class="doc-lead">Learn what the Specification Pattern is, the problem of duplicated business rules that it solves, and what Fluent Specifications removes from its usual cost.</p></header><div class="prose"><p>A specification is a business rule that has been made into an object. It answers
+one question about a candidate: does this order, customer, or invoice satisfy
+the rule?</p>
+<h2 id="where-the-pattern-comes-from">Where the pattern comes from</h2>
+<p>Eric Evans and Martin Fowler described the Specification Pattern, and it became
+one of the building blocks of Domain-Driven Design. The idea is small. A rule
+that is a value, rather than a condition buried in a method, can be named,
+passed around, combined with other rules using <em>and</em>, <em>or</em>, and <em>not</em>, and asked
+for more than a Boolean.</p>
+<h2 id="the-problem-it-solves">The problem it solves</h2>
+<p>Most systems state the same rule in several places. Take “this order can ship”.
+A service checks that the order is paid, has a delivery address, and is not
+suspended before it dispatches. A query selects the orders that are ready, and
+leaves out the suspension check. An API response decides whether to show a
+<strong>Ship</strong> button, and leaves out the address.</p>
+<p>Nobody decided that those three should differ. The copies drifted, and nothing
+in the build noticed. The result is a customer who sees a button for an order
+that the back end then refuses.</p>
+<p>The usual advice is to be careful. A specification removes the need: the rule
+has one definition, and every use refers to it.</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Expose</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#BDBDBD"> Spec&lt;Order&gt; CanShip =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Paid</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">And</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">HasDeliveryAddress)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Not</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">Suspended)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Named</span><span style="color:#BDBDBD">(</span></span>
+<span class="line"><span style="color:#C9A26D">            </span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.can-ship"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">            failure: </span><span style="color:#C9A26D">"The order is not ready to ship."</span><span style="color:#BDBDBD">);</span></span></code></pre>
+<h2 id="what-one-definition-buys">What one definition buys</h2>
+<ul>
+<li><strong>The check and the query share one definition.</strong> The same rule evaluates an
+object in memory and filters rows in a database, so the two cannot drift apart
+the way copies do. A database can still compare nulls and text differently
+from .NET; the EF Core guide covers
+<a href="/docs/ef-core/#null-semantics-can-diverge">null semantics</a> and
+<a href="/docs/ef-core/#strings-belong-to-the-database-collation">collations</a>.</li>
+<li><strong>The rule has a name the business recognizes.</strong> <code class="inline-code"><span style="color:#66c3cc">CanShip</span></code> reads the way a
+product owner says it. The conditions behind the name can change without a
+change at any call site.</li>
+<li><strong>Rules compose.</strong> Small rules build larger ones, so a new policy is usually a
+new combination and not new logic.</li>
+<li><strong>A failure can be explained.</strong> A rule that is an object can report which part
+did not pass, not only that something did not.</li>
+<li><strong>Rules are easy to test.</strong> A rule needs no database, controller, or user
+interface around it.</li>
+</ul>
+<p>Composition looks like this:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt; </span><span style="color:#39CC9B">ReadyToShip</span><span style="color:#BDBDBD">() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    CanShip.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">HighPriority</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Suspended</span><span style="color:#BDBDBD">;</span></span></code></pre>
+<p>And an explanation is one call:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> CheckResult</span><span style="color:#39CC9B"> ExplainWhyShippingIsBlocked</span><span style="color:#BDBDBD">(</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD"> order) =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    CanShip.</span><span style="color:#39CC9B">Check</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="candidate:" aria-hidden="true"></span><span style="color:#BDBDBD">order);</span></span></code></pre>
+<h2 id="why-not-just-use-ef-core">Why not just use EF Core?</h2>
+<p>Fluent Specifications does not replace EF Core. The EF Core package runs every
+query through it. The question is where the rule lives.</p>
+<p>With LINQ on a <code class="inline-code"><span style="color:#c191ff">DbSet</span></code>, a rule is a lambda inside a <code class="inline-code"><span style="color:#66c3cc">Where</span></code>. That is a good way
+to run a query and a poor home for a rule:</p>
+<ul>
+<li><strong>The lambda has no name.</strong> The next query that needs the rule repeats the
+condition, and the two copies drift.</li>
+<li><strong>It filters rows but does not check an object.</strong> Deciding whether one order
+can ship needs the condition again, written for memory.</li>
+<li><strong>It cannot explain itself.</strong> A query returns rows or nothing. The reasons for
+a refusal have to be written by hand, in a third place.</li>
+<li><strong><code class="inline-code"><span style="color:#c191ff">IQueryable</span></code> gives application code everything.</strong> Any caller can add an
+include, a projection, or <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code>, so tenant and soft-delete
+filters depend on every caller being careful.</li>
+<li><strong>A rule that cannot become SQL fails late.</strong> EF Core throws when the query
+runs, with a message about an expression and not about a rule.</li>
+</ul>
+<p>A specification answers each point. The rule has one name and one definition.
+The same rule checks an object and filters rows. <code class="inline-code"><span style="color:#66c3cc">Check</span></code> reports which named
+rules failed. The repository accepts a rule or a search and returns materialized
+results, and <a href="/docs/ef-core/#global-filters-still-apply">refuses a rule that would switch off a global filter</a>.
+A rule that cannot be translated is reported by its ID before any command runs.</p>
+<p>Projection, includes, tracking, and raw SQL stay in infrastructure, written
+with EF Core as before.</p>
+<h2 id="why-the-pattern-has-a-reputation-for-ceremony">Why the pattern has a reputation for ceremony</h2>
+<p>Traditional implementations ask for a class per rule and expression plumbing in
+each one. Many also let a specification carry sorting, paging, and includes, at
+which point it is a query object, and repositories that return <code class="inline-code"><span style="color:#c191ff">IQueryable</span></code> let
+the query logic leak into application code anyway.</p>
+<p>Fluent Specifications keeps the benefits and removes that cost:</p>
+<ul>
+<li>a rule is one named value in a catalog, and a source generator supplies the
+fluent syntax;</li>
+<li>a specification stays Boolean, and a separate immutable search adds sorting
+and paging;</li>
+<li>repositories accept rules and return materialized answers, never <code class="inline-code"><span style="color:#c191ff">IQueryable</span></code>;
+and</li>
+<li>an unsupported rule is refused with a structured error before any command
+runs, instead of being filtered silently on the client.</li>
+</ul>
+<h2 id="when-you-do-not-need-it">When you do not need it</h2>
+<p>A rule that is used once, in one place, and never queried is fine as an <code class="inline-code"><span style="color:#BDBDBD">if</span></code>
+statement. Reach for a specification when a rule has a name in the business,
+appears in more than one place, or must both check an object and select rows.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p><a href="/docs/getting-started/">Getting started</a> installs the package and defines a
+first catalog. The <a href="/docs/prior-art/">prior-art notes</a> describe the libraries
+that shaped this one. Dan’s blog has the
+<a href="https://blog.danmarshall.dev/articles/fluent-specifications-3-1/">3.1 release announcement</a>.</p>
+</div><nav class="doc-pagination" aria-label="Adjacent documentation"><span></span><a class="next" href="/docs/getting-started/"><span>Next</span><strong>Getting started</strong></a></nav></article><aside class="page-toc" aria-label="On this page"><p class="sidebar-label">On this page</p><ol><li><a href="#where-the-pattern-comes-from">Where the pattern comes from</a></li><li><a href="#the-problem-it-solves">The problem it solves</a></li><li><a href="#what-one-definition-buys">What one definition buys</a></li><li><a href="#why-not-just-use-ef-core">Why not just use EF Core?</a></li><li><a href="#why-the-pattern-has-a-reputation-for-ceremony">Why the pattern has a reputation for ceremony</a></li><li><a href="#when-you-do-not-need-it">When you do not need it</a></li><li><a href="#where-to-go-next">Where to go next</a></li></ol></aside></div></main><footer class="site-footer"><div class="site-shell footer-inner"><p>Business rules should sound like the business.</p><p>Designed by Dan Marshall. Read more on <a href="https://blog.danmarshall.dev">his blog</a>.</p></div></footer><script type="module">var e=`Copy code`,t=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg>`;for(let n of document.querySelectorAll(`.prose pre, .code-window pre`)){if(n.parentElement?.classList.contains(`code-block`))continue;let r=document.createElement(`div`);r.className=`code-block`,n.before(r),r.append(n);let i=document.createElement(`button`);i.type=`button`,i.className=`copy-button`,i.setAttribute(`aria-label`,e),i.innerHTML=t,i.addEventListener(`click`,async()=>{let r=n.querySelector(`code`)?.textContent??n.textContent??``;try{await navigator.clipboard.writeText(r)}catch{return}i.dataset.copied=`true`,i.setAttribute(`aria-label`,`Copied`),i.innerHTML=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 5" /></svg>`,setTimeout(()=>{delete i.dataset.copied,i.setAttribute(`aria-label`,e),i.innerHTML=t},2e3)}),r.append(i)}</script></body></html>

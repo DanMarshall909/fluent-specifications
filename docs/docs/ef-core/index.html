@@ -1,0 +1,460 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#2b2d30"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Entity Framework Core · Fluent Specifications</title><meta name="description" content="Keep IQueryable inside infrastructure, preflight relational translation, and account explicitly for nulls, collations, navigations, filters, and provider limits."><link rel="canonical" href="https://fluent-specifications.danmarshall.dev/docs/ef-core/"><meta property="og:type" content="website"><meta property="og:site_name" content="Fluent Specifications"><meta property="og:title" content="Entity Framework Core · Fluent Specifications"><meta property="og:description" content="Keep IQueryable inside infrastructure, preflight relational translation, and account explicitly for nulls, collations, navigations, filters, and provider limits."><meta property="og:url" content="https://fluent-specifications.danmarshall.dev/docs/ef-core/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Entity Framework Core · Fluent Specifications"><meta name="twitter:description" content="Keep IQueryable inside infrastructure, preflight relational translation, and account explicitly for nulls, collations, navigations, filters, and provider limits."><link rel="stylesheet" href="/_astro/BaseLayout.DUXNWZre.css"></head><body><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="site-shell header-inner"><a class="brand" href="/" aria-label="Fluent Specifications home"><img class="brand-mark" src="/logo.svg" alt="" width="32" height="32"><span>Fluent Specifications</span></a><nav class="primary-nav" aria-label="Primary navigation"><a class="active" href="/docs/getting-started/">Docs</a><a href="/docs/ef-core/">EF Core</a><a href="/docs/testing/">Tests</a><a href="https://github.com/DanMarshall909/fluent-specifications">GitHub</a><a href="https://blog.danmarshall.dev">Blog</a></nav></div></header><main id="main-content"><div class="site-shell docs-grid"><aside class="docs-sidebar" aria-label="Documentation navigation"><p class="sidebar-label">Documentation</p><nav><ol><li><a href="/docs/why-specifications/">Why specifications</a></li><li><a href="/docs/getting-started/">Getting started</a></li><li><a href="/docs/defining-rules/">Defining rules</a></li><li><a href="/docs/composition/">Composition</a></li><li><a href="/docs/diagnostics/">Diagnostics</a></li><li><a href="/docs/repositories/">Repository extension</a></li><li><a class="active" aria-current="page" href="/docs/ef-core/">Entity Framework Core</a></li><li><a href="/docs/testing/">Testing the behavior</a></li><li><a href="/docs/reference/">Reference and boundaries</a></li><li><a href="/docs/prior-art/">Prior art and design lineage</a></li><li><a href="/docs/migrating/">Migrating</a></li></ol></nav></aside><article class="doc-article"><header class="doc-header"><p class="eyebrow">Infrastructure</p><h1>Entity Framework Core</h1><p class="doc-lead">Keep IQueryable inside infrastructure, preflight relational translation, and account explicitly for nulls, collations, navigations, filters, and provider limits.</p></header><div class="prose"><p>EF Core is one implementation of the provider-neutral repository boundary.
+Applications pass Boolean rules or immutable searches to repositories; they do
+not receive deferred queries, provider expressions, or EF configuration.</p>
+<h2 id="use-the-ef-implementation">Use the EF implementation</h2>
+<p>The <a href="/docs/repositories/">repository extension guide</a> defines the
+provider-neutral <code class="inline-code"><span style="color:#c191ff">IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> contract and its materialization
+semantics. Add the EF
+infrastructure package when using EF Core 10 or 11; it brings the starter, repository,
+and expression packages transitively:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="shell"><code><span class="line"><span style="color:#39CC9B">dotnet</span><span style="color:#C9A26D"> add</span><span style="color:#C9A26D"> package</span><span style="color:#C9A26D"> DanMarshall.FluentSpecifications.EntityFrameworkCore</span><span style="color:#C9A26D"> --version</span><span style="color:#ED94C0"> 3.1.0</span></span></code></pre>
+<h3 id="register-the-query-filter-guard">Register the query filter guard</h3>
+<p>If any entity in the model has a global query filter, such as a tenant or soft-delete
+filter, add <code class="inline-code"><span style="color:#39CC9B">UseSpecificationQueryFilterGuard</span><span style="color:#BDBDBD">()</span></code> where the context is configured:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> IServiceCollection</span><span style="color:#39CC9B"> AddTenantData</span><span style="color:#BDBDBD">(</span></span>
+<span class="line"><span style="color:#6C95EB">    this</span><span style="color:#C191FF"> IServiceCollection</span><span style="color:#BDBDBD"> services,</span></span>
+<span class="line"><span style="color:#6C95EB">    string</span><span style="color:#BDBDBD"> connectionString) =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    services</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">AddDbContext</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">TenantDbContext</span><span style="color:#BDBDBD">&gt;(options =&gt; options</span></span>
+<span class="line"><span style="color:#BDBDBD">            .</span><span style="color:#39CC9B">UseSqlite</span><span style="color:#BDBDBD">(connectionString)</span></span>
+<span class="line"><span style="color:#BDBDBD">            .</span><span style="color:#39CC9B">UseSpecificationQueryFilterGuard</span><span style="color:#BDBDBD">())</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">AddScoped</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">DbContext</span><span style="color:#BDBDBD">&gt;(provider =&gt; provider.</span><span style="color:#39CC9B">GetRequiredService</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">TenantDbContext</span><span style="color:#BDBDBD">&gt;())</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">AddScoped</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="serviceType:" aria-hidden="true"></span><span style="color:#BDBDBD">typeof(</span><span style="color:#C191FF">IReadRepository</span><span style="color:#BDBDBD">&lt;&gt;), </span><span class="parameter-hint" data-parameter-hint="implementationType:" aria-hidden="true"></span><span style="color:#BDBDBD">typeof(</span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;&gt;));</span></span></code></pre>
+<p>Without that line the repository refuses every rule with
+<code>ef-core-query-filter-guard-missing</code>. A model without query filters does not need it.
+The guard works with pooled contexts and context factories, and registering it twice is
+harmless. <a href="#global-filters-still-apply">Global filters still apply</a> explains what it
+guarantees.</p>
+<h3 id="query-through-the-repository">Query through the repository</h3>
+<p>EF Core then supplies one implementation for mapped reference types:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> Repository_example_executes_the_same_rule_in_sqlite</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await ExampleDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#C191FF">    IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt; repository =</span></span>
+<span class="line"><span style="color:#BDBDBD">        new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> ready = CanShip.</span><span style="color:#39CC9B">And</span><span style="color:#BDBDBD">(HighPriority.</span><span style="color:#66C3CC">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">ManualOverride</span><span style="color:#BDBDBD">).</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Suspended</span><span style="color:#BDBDBD">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> orders = await repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(ready);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">([</span><span style="color:#ED94C0">1</span><span style="color:#BDBDBD">, </span><span style="color:#ED94C0">2</span><span style="color:#BDBDBD">], orders.</span><span style="color:#39CC9B">Select</span><span style="color:#BDBDBD">(order =&gt; order.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">).</span><span style="color:#39CC9B">Order</span><span style="color:#BDBDBD">().</span><span style="color:#39CC9B">ToArray</span><span style="color:#BDBDBD">());</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>Application code can depend on the interface while infrastructure constructs
+<code class="inline-code"><span style="color:#c191ff">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> with its <code class="inline-code"><span style="color:#c191ff">DbContext</span></code>. The provider constraint
+stays on the implementation; it does not spread into the generic contract.</p>
+<p>Projection, includes, tracking, split queries, provider functions, and cache
+policy remain infrastructure concerns.</p>
+<h2 id="translation-is-checked-before-execution">Translation is checked before execution</h2>
+<p>The EF implementation composes the complete expression and asks the configured
+provider to translate it before executing a command. An unsupported filter
+produces structured rule and tree-path errors; it does not fetch an unbounded
+set and retry in memory:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> Unsupported_filter_fails_before_any_select_is_executed</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await ExampleDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#BDBDBD">    database.</span><span style="color:#66C3CC">CommandCounter</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Reset</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> inMemoryCandidate = new </span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD"> { CustomerName = </span><span style="color:#C9A26D">"ALICE"</span><span style="color:#BDBDBD"> };</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> rule = </span><span style="color:#39CC9B">CustomerNamedIgnoringCase</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="expected:" aria-hidden="true"></span><span style="color:#C9A26D">"alice"</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">True</span><span style="color:#BDBDBD">(rule.</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="candidate:" aria-hidden="true"></span><span style="color:#BDBDBD">inMemoryCandidate));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> exception = await Assert.</span><span style="color:#39CC9B">ThrowsAsync</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">SpecificationTranslationException</span><span style="color:#BDBDBD">&gt;(() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">rule));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> error = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(exception.</span><span style="color:#66C3CC">Errors</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"ef-core-translation-failed"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">Code</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(OrderRules.</span><span style="color:#66C3CC">Ids</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">CustomerNamedIgnoringCase</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"$"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">NodePath</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#ED94C0">0</span><span style="color:#BDBDBD">, database.</span><span style="color:#66C3CC">CommandCounter</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">ReaderExecutions</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>Modern EF Core also rejects untranslatable filter expressions rather than
+silently evaluating them on the client. Only the top-level projection permits
+limited client evaluation. See Microsoft’s <a href="https://learn.microsoft.com/en-us/ef/core/querying/client-eval">client versus server evaluation</a>
+guidance.</p>
+<p><code class="inline-code"><span style="color:#66c3cc">ListAsync</span></code>, <code class="inline-code"><span style="color:#66c3cc">PageAsync</span></code>, <code class="inline-code"><span style="color:#66c3cc">AnyAsync</span></code>, and <code class="inline-code"><span style="color:#66c3cc">CountAsync</span></code> return materialized
+answers. A paged search is fully preflighted before the adapter counts or loads
+rows; its count ignores sorting and paging and becomes <code class="inline-code"><span style="color:#c191ff">Page</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;.</span><span style="color:#66C3CC">TotalResults</span></code>.
+The adapter’s exported API is guarded against accidentally accepting or
+returning <code class="inline-code"><span style="color:#c191ff">IQueryable</span></code>:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> Public_ef_adapter_api_never_returns_or_accepts_iqueryable</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> offendingTypes = typeof(</span><span style="color:#C191FF">RelationalSpecExecutor</span><span style="color:#BDBDBD">&lt;&gt;).</span><span style="color:#66C3CC">Assembly</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">GetExportedTypes</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">SelectMany</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="selector:" aria-hidden="true"></span><span style="color:#BDBDBD">PublicApiTypes)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Where</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">ContainsQueryable)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">ToArray</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Empty</span><span style="color:#BDBDBD">(offendingTypes);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>The provider’s exception is kept in <code class="inline-code"><span style="color:#c191ff">TranslationError</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Exception</span></code> and as the
+inner exception of <code class="inline-code"><span style="color:#c191ff">SpecificationTranslationException</span></code>. It can name expressions
+and model details, so it is never serialized with the error.</p>
+<p>When the set itself cannot be queried, no rule is blamed:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_EF_reason</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> connection = await </span><span style="color:#39CC9B">OpenAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> context = new </span><span style="color:#C191FF">FilteredDbContext</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="options:" aria-hidden="true"></span><span style="color:#39CC9B">Options</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">FilteredDbContext</span><span style="color:#BDBDBD">&gt;(connection));</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Unmapped</span><span style="color:#BDBDBD">&gt;(context);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> exception = await Assert.</span><span style="color:#39CC9B">ThrowsAsync</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">SpecificationTranslationException</span><span style="color:#BDBDBD">&gt;(() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Unmapped</span><span style="color:#BDBDBD">&gt;(</span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"unmapped.any"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="name:" aria-hidden="true"></span><span style="color:#C9A26D">"Any"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">item =&gt; item.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD"> &gt; </span><span style="color:#ED94C0">0</span><span style="color:#BDBDBD">)));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> error = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(exception.</span><span style="color:#66C3CC">Errors</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(EntityFrameworkTranslationErrorCodes.</span><span style="color:#66C3CC">EntitySetUnqueryable</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">Code</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Null</span><span style="color:#BDBDBD">(error.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"$"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">NodePath</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="item:" aria-hidden="true"></span><span style="color:#C9A26D">"not included in the model"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">Exception</span><span style="color:#BDBDBD">!.</span><span style="color:#66C3CC">Message</span><span style="color:#BDBDBD">, StringComparison.</span><span style="color:#66C3CC">Ordinal</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Same</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="ids:" aria-hidden="true"></span><span style="color:#BDBDBD">error.</span><span style="color:#66C3CC">Exception</span><span style="color:#BDBDBD">, exception.</span><span style="color:#66C3CC">InnerException</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ef-core-provider-not-relational</code></td>
+<td>The context does not use a relational provider</td>
+</tr>
+<tr>
+<td><code>ef-core-entity-set-unqueryable</code></td>
+<td>The entity is unmapped or its global filter cannot be translated</td>
+</tr>
+<tr>
+<td><code>ef-core-translation-failed</code></td>
+<td>One rule cannot be translated</td>
+</tr>
+<tr>
+<td><code>ef-core-composition-translation-failed</code></td>
+<td>Each rule translates but the composition does not</td>
+</tr>
+<tr>
+<td><code>ef-core-sort-translation-failed</code></td>
+<td>One sort field cannot be translated</td>
+</tr>
+<tr>
+<td><code>ef-core-search-translation-failed</code></td>
+<td>The complete search cannot be translated</td>
+</tr>
+<tr>
+<td><code>ef-core-query-filter-guard-missing</code></td>
+<td>The model has a global query filter, but the context does not register the guard</td>
+</tr>
+<tr>
+<td><code>ef-core-query-filter-bypass-refused</code></td>
+<td>A rule or sort brings <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code> into the query</td>
+</tr>
+<tr>
+<td><code>ef-core-uninspectable-query-source-refused</code></td>
+<td>Without the guard only: a rule or sort gets a query, sequence, or predicate from a call</td>
+</tr>
+</tbody>
+</table>
+<p>The codes are constants on <code class="inline-code"><span style="color:#c191ff">EntityFrameworkTranslationErrorCodes</span></code>.</p>
+<h2 id="in-memory-success-is-not-translation-proof">In-memory success is not translation proof</h2>
+<p>A domain method or a <code class="inline-code"><span style="color:#66c3cc">StringComparison</span></code> overload can work perfectly through
+<code class="inline-code"><span style="color:#66c3cc">Matches</span></code> and still be unsupported by the provider. Treat translation as a
+capability of a particular provider, model, and EF version—not of the C#
+expression in isolation.</p>
+<p>Captured rule arguments should become database parameters. Do not read mutable
+ambient state or clocks from inside a predicate.</p>
+<h2 id="null-semantics-can-diverge">Null semantics can diverge</h2>
+<p>EF normally adds SQL compensation so nullable comparisons behave more like CLR
+two-valued logic. The example proves parity for nullable inequality under the
+default mode:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> Null_inequality_has_matching_clr_and_default_ef_semantics</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await ExampleDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> rule = </span><span style="color:#39CC9B">CustomerReferenceIsNot</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="blockedReference:" aria-hidden="true"></span><span style="color:#C9A26D">"BLOCKED"</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> inMemoryIds = database.</span><span style="color:#66C3CC">VisibleSeedOrders</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Where</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">rule.</span><span style="color:#66C3CC">Matches</span><span style="color:#BDBDBD">)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Select</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="selector:" aria-hidden="true"></span><span style="color:#BDBDBD">order =&gt; order.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Order</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">ToArray</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> databaseIds = (await repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">rule))</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Select</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="selector:" aria-hidden="true"></span><span style="color:#BDBDBD">order =&gt; order.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Order</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">ToArray</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(inMemoryIds, databaseIds);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="item:" aria-hidden="true"></span><span style="color:#ED94C0">1</span><span style="color:#BDBDBD">, databaseIds); </span><span style="color:#85C46C">// null != "BLOCKED" under compensated semantics</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">DoesNotContain</span><span style="color:#BDBDBD">(</span><span style="color:#ED94C0">4</span><span style="color:#BDBDBD">, databaseIds);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>Enabling relational null semantics deliberately changes that result. Read
+<a href="https://learn.microsoft.com/en-us/ef/core/querying/null-comparisons">EF Core query null semantics</a>
+before changing the option, and test the exact predicates your application
+depends on.</p>
+<h2 id="strings-belong-to-the-database-collation">Strings belong to the database collation</h2>
+<p>Case and accent behavior comes from the column or database collation. EF does
+not translate <code class="inline-code"><span style="color:#6C95EB">string</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Equals</span></code> overloads that take <code class="inline-code"><span style="color:#66c3cc">StringComparison</span></code>, because
+it cannot infer an appropriate collation. Calling <code class="inline-code"><span style="color:#66c3cc">ToLower</span></code> to force equality
+can also prevent index use. See <a href="https://learn.microsoft.com/en-us/ef/core/miscellaneous/collations-and-case-sensitivity">collations and case sensitivity</a>.</p>
+<p>Tests should state the provider-specific result rather than naming it as a
+universal string rule.</p>
+<h2 id="navigations-do-not-imply-include">Navigations do not imply Include</h2>
+<p>Guard optional navigations explicitly when the rule must behave safely in
+memory. SQL translation may null-propagate an unsafe-looking navigation access,
+which can otherwise create a difference between CLR and database behavior.</p>
+<p>A navigation predicate filters; it does not request eager loading. The example
+verifies that the related customer is not populated merely because the rule
+mentioned it, and that list materialization is no-tracking.</p>
+<h2 id="global-filters-still-apply">Global filters still apply</h2>
+<p><code class="inline-code"><span style="color:#39CC9B">Always</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;()</span></code> means the specification adds no restriction. It does not bypass
+tenant, soft-delete, or other EF model filters. Repositories should never rely
+on a specification to neutralize those safety boundaries.</p>
+<p>One <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code> call anywhere in an EF Core query removes the filters from
+the whole query. A rule can bring one in without showing it, for example through a
+helper method that returns a query. The guard therefore checks the query that EF Core
+is about to compile, after EF Core has evaluated captured values and inlined captured
+queries. If the call is there, whatever route it took, the query is refused before its
+command runs:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> The_guard_finds_a_bypass_inside_a_helper_and_names_the_rule</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await TenantDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> context = database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">;</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Account</span><span style="color:#BDBDBD">&gt;(context);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> probe = new </span><span style="color:#C191FF">Probe</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> harmless = Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Account</span><span style="color:#BDBDBD">&gt;(</span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"account.any"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="name:" aria-hidden="true"></span><span style="color:#C9A26D">"Any"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">account =&gt; account.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD"> &gt; </span><span style="color:#ED94C0">0</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> bypass = Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#BDBDBD">BypassRuleId, </span><span class="parameter-hint" data-parameter-hint="name:" aria-hidden="true"></span><span style="color:#C9A26D">"Bypass"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#39CC9B">Uninspectable</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="route:" aria-hidden="true"></span><span style="color:#C9A26D">"helper method"</span><span style="color:#BDBDBD">, context, probe));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> exception = await Assert.</span><span style="color:#39CC9B">ThrowsAsync</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">SpecificationTranslationException</span><span style="color:#BDBDBD">&gt;(() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">harmless.</span><span style="color:#39CC9B">And</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">bypass)));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> error = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(exception.</span><span style="color:#66C3CC">Errors</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(EntityFrameworkTranslationErrorCodes.</span><span style="color:#66C3CC">QueryFilterBypass</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">Code</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(BypassRuleId, error.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"$.right"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">NodePath</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">NotNull</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="value:" aria-hidden="true"></span><span style="color:#BDBDBD">error.</span><span style="color:#66C3CC">Exception</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Same</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="ids:" aria-hidden="true"></span><span style="color:#BDBDBD">error.</span><span style="color:#66C3CC">Exception</span><span style="color:#BDBDBD">, exception.</span><span style="color:#66C3CC">InnerException</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Empty</span><span style="color:#BDBDBD">(database.</span><span style="color:#66C3CC">Commands</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Executed</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>This applies to every named filter, including ones such as soft delete. Code
+that must ignore a filter belongs in infrastructure, outside the repository. The guard
+does not affect queries that the application runs itself.</p>
+<p>A call that is visible in the rule or in captured data is reported before EF Core
+evaluates anything:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Theory</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">MemberData</span><span style="color:#BDBDBD">(nameof(BypassRoutes))]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> A_rule_that_ignores_query_filters_is_refused_before_any_command</span><span style="color:#BDBDBD">(</span><span style="color:#6C95EB">string</span><span style="color:#BDBDBD"> route)</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await TenantDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Account</span><span style="color:#BDBDBD">&gt;(database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> rule = Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#BDBDBD">BypassRuleId, </span><span class="parameter-hint" data-parameter-hint="name:" aria-hidden="true"></span><span style="color:#C9A26D">"Bypass"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#39CC9B">Bypass</span><span style="color:#BDBDBD">(route, </span><span class="parameter-hint" data-parameter-hint="context:" aria-hidden="true"></span><span style="color:#BDBDBD">database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> exception = await Assert.</span><span style="color:#39CC9B">ThrowsAsync</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">SpecificationTranslationException</span><span style="color:#BDBDBD">&gt;(() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">rule));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> error = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(exception.</span><span style="color:#66C3CC">Errors</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(EntityFrameworkTranslationErrorCodes.</span><span style="color:#66C3CC">QueryFilterBypass</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">Code</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(BypassRuleId, error.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"$"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">NodePath</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Empty</span><span style="color:#BDBDBD">(database.</span><span style="color:#66C3CC">Commands</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Executed</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<h3 id="what-rules-can-use">What rules can use</h3>
+<p>With the guard, a rule can use whatever EF Core can translate:</p>
+<table>
+<thead>
+<tr>
+<th>In a rule or sort</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Captured lists, sets, strings, queries, and predicate expressions</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#66C3CC">Others</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">(...)</span></code>, <code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#39CC9B">Set</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;()</span></code>, and LINQ or EF Core operators</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>A helper that returns a list, a query, or a predicate expression</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Your own query extension method, such as <code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#66C3CC">Orders</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Active</span><span style="color:#BDBDBD">()</span></code></td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>A method mapped with <code class="inline-code"><span style="color:#66c3cc">HasDbFunction</span></code></td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Anything that brings <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code> into the repository’s query (for separate subqueries, see <a href="#what-the-guard-does-not-cover">what the guard does not cover</a>)</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code> written in the rule, or in a query that it captures in a variable, even if only a helper uses it</td>
+<td>Refused</td>
+</tr>
+</tbody>
+</table>
+<p>The repository reads a captured variable or property that could hold a query, such as an
+<code class="inline-code"><span style="color:#c191ff">IQueryable</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code>, a predicate, or a list, once per rule in each operation. It gives EF Core
+that value for the check, the count, and the rows, so a change in between has no effect. A
+property that throws is reported with the rule and the member. Captured lists and values
+are still sent as parameters, never as literals in the SQL, and the query returns the same
+rows as in plain EF Core. Parameter names and the number of parameters can differ. Known
+differences:</p>
+<ul>
+<li>An array element that could hold a query, as in <code class="inline-code"><span style="color:#66C3CC">buckets</span><span style="color:#BDBDBD">[</span><span style="color:#ED94C0">1</span><span style="color:#BDBDBD">].</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(a.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></code> or
+<code class="inline-code"><span style="color:#BDBDBD">a.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Equals</span><span style="color:#BDBDBD">(</span><span style="color:#66C3CC">objs</span><span style="color:#BDBDBD">[</span><span style="color:#ED94C0">0</span><span style="color:#BDBDBD">])</span></code>, is named <code>@Value</code> where plain EF Core uses <code>@p</code>.</li>
+<li>A captured conditional, as in <code class="inline-code"><span style="color:#BDBDBD">(flag ? listA : listB).</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(a.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></code>, gets different
+parameter names.</li>
+<li>One list instance that two composed rules capture becomes one parameter, where plain
+EF Core sends two.</li>
+<li>One computed property that two rules use becomes two parameters, where plain EF Core
+sends one.</li>
+<li>An explicit cast on a <code class="inline-code"><span style="color:#6C95EB">static</span><span style="color:#BDBDBD"> </span><span style="color:#6C95EB">readonly</span></code> collection, as in
+<code class="inline-code"><span style="color:#BDBDBD">((</span><span style="color:#C191FF">IEnumerable</span><span style="color:#BDBDBD">&lt;</span><span style="color:#6C95EB">int</span><span style="color:#BDBDBD">&gt;)</span><span style="color:#66c3cc">Ids</span><span style="color:#BDBDBD">).</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(a.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></code>, is sent as parameters, where plain EF Core
+inlines constants.</li>
+</ul>
+<p>EF Core evaluates helpers and other properties while it prepares a query. The adapter
+prepares each query once before running it, so that code runs at least twice, and a
+helper that queries the database does so each time. Call an expensive helper before
+defining the rule and capture the result. An uncorrelated scalar subquery written in plain
+LINQ, such as <code class="inline-code"><span style="color:#BDBDBD">db.</span><span style="color:#66C3CC">Invoices</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">()</span></code> combined with a condition on the row, also runs at least
+twice: once in the preflight and again in execution.</p>
+<h3 id="what-the-guard-does-not-cover">What the guard does not cover</h3>
+<p>The guarantee is that <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code> in a rule or sort cannot remove a global
+filter from the query that the repository runs. It is not a sandbox:</p>
+<ul>
+<li>Code in a rule can run commands and load data of its own, including rows that a
+filter would hide, while EF Core prepares the query. It does so even if the query is
+then refused. It can also change a value that the filter reads, such as the current
+tenant.</li>
+<li>Raw SQL inside a subquery, such as <code class="inline-code"><span style="color:#66c3cc">Database</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">SqlQueryRaw</span></code>, can read hidden rows to
+decide which visible rows match.</li>
+<li>A subquery that does not reference the row is run by EF Core as its own command, which
+the guard does not check. For example, a rule can ask whether any account matches a
+predicate that a helper returns. If that predicate calls <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code>, the
+separate command can read hidden rows to decide whether visible rows match. The same
+applies inside an <code class="inline-code"><span style="color:#66c3cc">Include</span></code> filter, or when the helper returns the query. No filtered-out
+row is returned, and the repository’s own query keeps its filter.
+<a href="#running-without-the-guard">Inspection only</a> refuses these rules.</li>
+<li>If one of your filter definitions itself calls <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code>, EF Core also
+drops the filters from the parts of the query that follow it.</li>
+<li>Other EF Core query interceptors and replaced services can rewrite a query after the
+guard has checked it.</li>
+<li><code class="inline-code"><span style="color:#c191ff">RelationalSpecTranslator</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;.</span><span style="color:#66C3CC">Prepare</span></code> returns an expression. A query that you build
+from it is your own and is not guarded. The expression keeps the captured queries and
+sequences from when it was prepared.</li>
+</ul>
+<p>Do not build rules from untrusted input.</p>
+<h3 id="running-without-the-guard">Running without the guard</h3>
+<p>With <code class="inline-code"><span style="color:#66c3cc">UseInternalServiceProvider</span></code>, EF Core requires interceptors to be registered as
+<code class="inline-code"><span style="color:#c191ff">ISingletonInterceptor</span></code> services in that provider. The guard cannot be registered that way:
+its interceptor is internal, and the repository detects the guard only through the
+interceptor list of the context options. Such applications must opt out.
+If you cannot register the guard, you can accept a weaker check explicitly:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> The_opt_out_runs_with_inspection_only</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await TenantDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">(isGuarded: </span><span style="color:#6C95EB">false</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Account</span><span style="color:#BDBDBD">&gt;(</span></span>
+<span class="line"><span style="color:#BDBDBD">        database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">        MissingQueryFilterGuard.</span><span style="color:#66C3CC">InspectRulesOnly</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> accounts = await repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">Spec.</span><span style="color:#39CC9B">Always</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Account</span><span style="color:#BDBDBD">&gt;());</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">([OwnAccountId], accounts.</span><span style="color:#39CC9B">Select</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="selector:" aria-hidden="true"></span><span style="color:#BDBDBD">account =&gt; account.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">));</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Throws</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">ArgumentOutOfRangeException</span><span style="color:#BDBDBD">&gt;(() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Account</span><span style="color:#BDBDBD">&gt;(database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">, (</span><span style="color:#C191FF">MissingQueryFilterGuard</span><span style="color:#BDBDBD">)</span><span style="color:#ED94C0">99</span><span style="color:#BDBDBD">));</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>The adapter then only inspects rules. It cannot see what a call returns, so it refuses
+these rules with <code>ef-core-uninspectable-query-source-refused</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Refused without the guard</th>
+<th>Assign this to a variable and use the variable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#39CC9B">Ids</span><span style="color:#BDBDBD">().</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(x.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></code> where <code class="inline-code"><span style="color:#39CC9B">Ids</span><span style="color:#BDBDBD">()</span></code> returns <code class="inline-code"><span style="color:#c191ff">List</span><span style="color:#BDBDBD">&lt;</span><span style="color:#6C95EB">int</span><span style="color:#BDBDBD">&gt;</span></code>, <code class="inline-code"><span style="color:#c191ff">IReadOnlyList</span><span style="color:#BDBDBD">&lt;</span><span style="color:#6C95EB">int</span><span style="color:#BDBDBD">&gt;</span></code>, or another unsealed or interface type</td>
+<td>The list. A method that returns <code class="inline-code"><span style="color:#6C95EB">int</span><span style="color:#BDBDBD">[]</span></code> is accepted as it is</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#66C3CC">Orders</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Active</span><span style="color:#BDBDBD">().</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">(...)</span></code> with your own extension method</td>
+<td>The complete query, <code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#66C3CC">Orders</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Active</span><span style="color:#BDBDBD">()</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#66C3CC">Orders</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Where</span><span style="color:#BDBDBD">(</span><span style="color:#39CC9B">IsActive</span><span style="color:#BDBDBD">())</span></code> or <code class="inline-code"><span style="color:#BDBDBD">x.</span><span style="color:#66C3CC">Orders</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">AsQueryable</span><span style="color:#BDBDBD">().</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">(</span><span style="color:#39CC9B">IsActive</span><span style="color:#BDBDBD">())</span></code></td>
+<td>The predicate expression</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66C3CC">lookup</span><span style="color:#BDBDBD">[</span><span style="color:#C9A26D">"key"</span><span style="color:#BDBDBD">].</span><span style="color:#39CC9B">Contains</span><span style="color:#BDBDBD">(x.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD">)</span></code></td>
+<td>The group, copied to a list</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">context.</span><span style="color:#39CC9B">Set</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;(name)</span></code> with a captured name</td>
+<td>The set</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66C3CC">list</span><span style="color:#BDBDBD">[</span><span style="color:#ED94C0">0</span><span style="color:#BDBDBD">].</span><span style="color:#66C3CC">Query</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">(...)</span></code></td>
+<td>The query</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#39CC9B">factory</span><span style="color:#BDBDBD">().</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">(...)</span></code> with a captured <code class="inline-code"><span style="color:#c191ff">Func</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">IQueryable</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;&gt;</span></code></td>
+<td>The query that it returns</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">queue.</span><span style="color:#39CC9B">Peek</span><span style="color:#BDBDBD">().</span><span style="color:#39CC9B">Any</span><span style="color:#BDBDBD">(...)</span></code> with a captured <code class="inline-code"><span style="color:#c191ff">Queue</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">IQueryable</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;&gt;</span></code></td>
+<td>The query that it returns</td>
+</tr>
+<tr>
+<td>A captured query with <code class="inline-code"><span style="color:#39CC9B">Include</span><span style="color:#BDBDBD">(x =&gt; x.</span><span style="color:#66C3CC">Items</span><span style="color:#BDBDBD">)</span></code></td>
+<td>The query without <code class="inline-code"><span style="color:#66c3cc">Include</span></code>, which has no effect inside a rule</td>
+</tr>
+</tbody>
+</table>
+<p>Captured queries, predicates, arrays, <code class="inline-code"><span style="color:#c191ff">List</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code>, <code class="inline-code"><span style="color:#c191ff">Dictionary</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">TKey</span><span style="color:#BDBDBD">, </span><span style="color:#66c3cc">TValue</span><span style="color:#BDBDBD">&gt;</span></code>, and immutable
+collections need no change: the adapter gives EF Core the values that it inspected, so a
+property or variable that changes later cannot remove the filters. It cannot copy other
+mutable collections, such as <code class="inline-code"><span style="color:#c191ff">Queue</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code>, so capture the query that you need from them.</p>
+<p>This is still a weaker check. The adapter has to predict which parts of a rule EF Core
+will use as a query, and nothing checks the prediction. The guard reads the query that
+EF Core compiles, so it does not depend on one.</p>
+<h2 id="provider-limits-are-real">Provider limits are real</h2>
+<p>SQLite is a useful relational test provider, but it has scalar limitations. In
+particular, ordering and comparison for types including <code class="inline-code"><span style="color:#66c3cc">DateTimeOffset</span></code>,
+<code class="inline-code"><span style="color:#6C95EB">decimal</span></code>, and <code class="inline-code"><span style="color:#66c3cc">TimeSpan</span></code> can be unsupported. See the official <a href="https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations">SQLite provider
+limitations</a>.</p>
+<p>The adapter turns the demonstrated <code class="inline-code"><span style="color:#66c3cc">DateTimeOffset</span></code> comparison failure into a
+structured translation error:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> async</span><span style="color:#C191FF"> Task</span><span style="color:#39CC9B"> Provider_specific_scalar_limit_is_a_structured_translation_error</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    await </span><span style="color:#6C95EB">using</span><span style="color:#6C95EB"> var</span><span style="color:#BDBDBD"> database = await ExampleDatabase.</span><span style="color:#39CC9B">CreateAsync</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> repository = new </span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(database.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> rule = </span><span style="color:#39CC9B">ProviderTimestampBefore</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="cutoff:" aria-hidden="true"></span><span style="color:#BDBDBD">DateTimeOffset.</span><span style="color:#66C3CC">UtcNow</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> exception = await Assert.</span><span style="color:#39CC9B">ThrowsAsync</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">SpecificationTranslationException</span><span style="color:#BDBDBD">&gt;(() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        repository.</span><span style="color:#39CC9B">ListAsync</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="specification:" aria-hidden="true"></span><span style="color:#BDBDBD">rule));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> error = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(exception.</span><span style="color:#66C3CC">Errors</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(OrderRules.</span><span style="color:#66C3CC">Ids</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">ProviderTimestampBefore</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"$"</span><span style="color:#BDBDBD">, error.</span><span style="color:#66C3CC">NodePath</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<h2 id="what-the-sqlite-suite-does-not-prove">What the SQLite suite does not prove</h2>
+<p>SQLite in-memory exercises a real relational translator and database. It does
+not establish SQL Server, PostgreSQL, or production-schema conformance. EF’s
+InMemory provider is used here only to prove that the relational adapter rejects
+a non-relational context—not to validate query semantics.</p>
+<p>Microsoft recommends testing important queries against the actual production
+database and discourages the InMemory provider as a query fake. See <a href="https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy">choosing a
+testing strategy</a>
+and the <a href="https://learn.microsoft.com/en-us/ef/core/providers/">provider matrix</a>.</p>
+</div><nav class="doc-pagination" aria-label="Adjacent documentation"><a href="/docs/repositories/"><span>Previous</span><strong>Repository extension</strong></a><a class="next" href="/docs/testing/"><span>Next</span><strong>Testing the behavior</strong></a></nav></article><aside class="page-toc" aria-label="On this page"><p class="sidebar-label">On this page</p><ol><li><a href="#use-the-ef-implementation">Use the EF implementation</a></li><li><a href="#translation-is-checked-before-execution">Translation is checked before execution</a></li><li><a href="#in-memory-success-is-not-translation-proof">In-memory success is not translation proof</a></li><li><a href="#null-semantics-can-diverge">Null semantics can diverge</a></li><li><a href="#strings-belong-to-the-database-collation">Strings belong to the database collation</a></li><li><a href="#navigations-do-not-imply-include">Navigations do not imply Include</a></li><li><a href="#global-filters-still-apply">Global filters still apply</a></li><li><a href="#provider-limits-are-real">Provider limits are real</a></li><li><a href="#what-the-sqlite-suite-does-not-prove">What the SQLite suite does not prove</a></li></ol></aside></div></main><footer class="site-footer"><div class="site-shell footer-inner"><p>Business rules should sound like the business.</p><p>Designed by Dan Marshall. Read more on <a href="https://blog.danmarshall.dev">his blog</a>.</p></div></footer><script type="module">var e=`Copy code`,t=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg>`;for(let n of document.querySelectorAll(`.prose pre, .code-window pre`)){if(n.parentElement?.classList.contains(`code-block`))continue;let r=document.createElement(`div`);r.className=`code-block`,n.before(r),r.append(n);let i=document.createElement(`button`);i.type=`button`,i.className=`copy-button`,i.setAttribute(`aria-label`,e),i.innerHTML=t,i.addEventListener(`click`,async()=>{let r=n.querySelector(`code`)?.textContent??n.textContent??``;try{await navigator.clipboard.writeText(r)}catch{return}i.dataset.copied=`true`,i.setAttribute(`aria-label`,`Copied`),i.innerHTML=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 5" /></svg>`,setTimeout(()=>{delete i.dataset.copied,i.setAttribute(`aria-label`,e),i.innerHTML=t},2e3)}),r.append(i)}</script></body></html>

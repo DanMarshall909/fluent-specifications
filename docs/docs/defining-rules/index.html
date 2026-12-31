@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#2b2d30"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Defining rules · Fluent Specifications</title><meta name="description" content="Build specification catalogs with stable identities, useful failure metadata, pure predicates, and generated language that stays close to the domain."><link rel="canonical" href="https://fluent-specifications.danmarshall.dev/docs/defining-rules/"><meta property="og:type" content="website"><meta property="og:site_name" content="Fluent Specifications"><meta property="og:title" content="Defining rules · Fluent Specifications"><meta property="og:description" content="Build specification catalogs with stable identities, useful failure metadata, pure predicates, and generated language that stays close to the domain."><meta property="og:url" content="https://fluent-specifications.danmarshall.dev/docs/defining-rules/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Defining rules · Fluent Specifications"><meta name="twitter:description" content="Build specification catalogs with stable identities, useful failure metadata, pure predicates, and generated language that stays close to the domain."><link rel="stylesheet" href="/_astro/BaseLayout.DUXNWZre.css"></head><body><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="site-shell header-inner"><a class="brand" href="/" aria-label="Fluent Specifications home"><img class="brand-mark" src="/logo.svg" alt="" width="32" height="32"><span>Fluent Specifications</span></a><nav class="primary-nav" aria-label="Primary navigation"><a class="active" href="/docs/getting-started/">Docs</a><a href="/docs/ef-core/">EF Core</a><a href="/docs/testing/">Tests</a><a href="https://github.com/DanMarshall909/fluent-specifications">GitHub</a><a href="https://blog.danmarshall.dev">Blog</a></nav></div></header><main id="main-content"><div class="site-shell docs-grid"><aside class="docs-sidebar" aria-label="Documentation navigation"><p class="sidebar-label">Documentation</p><nav><ol><li><a href="/docs/why-specifications/">Why specifications</a></li><li><a href="/docs/getting-started/">Getting started</a></li><li><a class="active" aria-current="page" href="/docs/defining-rules/">Defining rules</a></li><li><a href="/docs/composition/">Composition</a></li><li><a href="/docs/diagnostics/">Diagnostics</a></li><li><a href="/docs/repositories/">Repository extension</a></li><li><a href="/docs/ef-core/">Entity Framework Core</a></li><li><a href="/docs/testing/">Testing the behavior</a></li><li><a href="/docs/reference/">Reference and boundaries</a></li><li><a href="/docs/prior-art/">Prior art and design lineage</a></li><li><a href="/docs/migrating/">Migrating</a></li></ol></nav></aside><article class="doc-article"><header class="doc-header"><p class="eyebrow">Core concepts</p><h1>Defining rules</h1><p class="doc-lead">Build specification catalogs with stable identities, useful failure metadata, pure predicates, and generated language that stays close to the domain.</p></header><div class="prose"><p>A good catalog feels less like a framework surface and more like a small domain
+vocabulary. Keep the names positive, the predicates pure, and the metadata safe
+to show in logs or user-facing explanations.</p>
+<h2 id="start-with-a-named-leaf">Start with a named leaf</h2>
+<p>Every leaf requires a stable ID and an expression over the candidate type. Its
+display name comes from the property or method that declares it:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#BDBDBD"> Spec&lt;Order&gt; Paid =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(</span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.paid"</span><span style="color:#BDBDBD">, </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">order =&gt; order.</span><span style="color:#66C3CC">Paid</span><span style="color:#BDBDBD">);</span></span></code></pre>
+<p>The ID is for diagnostics and telemetry; it is not object equality. The name is
+for people and concise rendering. Neither is derived from expression text.</p>
+<p>The inferred name is the member name written as a sentence: <code class="inline-code"><span style="color:#66c3cc">Paid</span></code> is named
+<code class="inline-code"><span style="color:#66c3cc">Paid</span></code>, <code class="inline-code"><span style="color:#66c3cc">HasDeliveryAddress</span></code> is named <code class="inline-code"><span style="color:#66c3cc">Has</span><span style="color:#BDBDBD"> delivery address</span></code>, and
+<code class="inline-code"><span style="color:#66c3cc">IsVIPCustomer</span></code> is named <code class="inline-code"><span style="color:#66c3cc">Is</span><span style="color:#BDBDBD"> </span><span style="color:#66c3cc">VIP</span><span style="color:#BDBDBD"> customer</span></code>. Renaming the member renames the
+rule but never changes its ID. When the name should say something else, pass it
+after the ID:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt; </span><span style="color:#39CC9B">CustomerReferenceIsNot</span><span style="color:#BDBDBD">(</span><span style="color:#6C95EB">string</span><span style="color:#BDBDBD"> blockedReference) =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(</span></span>
+<span class="line"><span style="color:#C9A26D">        </span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.customer-reference-is-not"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#C9A26D">        </span><span class="parameter-hint" data-parameter-hint="name:" aria-hidden="true"></span><span style="color:#C9A26D">"Customer reference is not blocked"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">        </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">order =&gt; order.</span><span style="color:#66C3CC">CustomerReference</span><span style="color:#BDBDBD"> != blockedReference);</span></span></code></pre>
+<h2 id="refer-to-an-id-without-repeating-it">Refer to an ID without repeating it</h2>
+<p>The ID is written once, in the definition. The generator adds an <code class="inline-code"><span style="color:#66c3cc">Ids</span></code> class to
+the catalog with a constant for each rule, so tests, telemetry, and client
+mappings never repeat the string:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> A_rule_property_has_a_constant_holding_its_id</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(OrderRules.</span><span style="color:#66C3CC">Ids</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Paid</span><span style="color:#BDBDBD">, </span><span style="color:#39CC9B">IdReportedBy</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="rule:" aria-hidden="true"></span><span style="color:#BDBDBD">OrderRules.</span><span style="color:#66C3CC">Paid</span><span style="color:#BDBDBD">));</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>A rule gets a constant when its member returns a <code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code> or <code class="inline-code"><span style="color:#66c3cc">Named</span></code> call
+whose ID is a literal or a constant. A composite without an ID of its own has
+none, and neither do overloads that declare different IDs. A catalog that
+already declares its own <code class="inline-code"><span style="color:#66c3cc">Ids</span></code> member is left alone.</p>
+<p>An ID tells rules apart, so the generator warns with <code class="inline-code"><span style="color:#66c3cc">FSPEC008</span></code> when rules in
+two catalogs of the same project declare the same one. Overloads of a rule in
+one catalog can share an ID.</p>
+<p>Prefer names that describe the positive condition naturally:</p>
+<table>
+<thead>
+<tr>
+<th>Prefer</th>
+<th>Avoid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">Paid</span></code></td>
+<td><code class="inline-code"><span style="color:#66c3cc">IsPaidSpecification</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">HighPriority</span></code></td>
+<td><code class="inline-code"><span style="color:#66c3cc">CheckWhetherPriority</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">HasDeliveryAddress</span></code></td>
+<td><code class="inline-code"><span style="color:#66c3cc">OrderSatisfiesAddressRule</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">CanShip</span></code></td>
+<td><code class="inline-code"><span style="color:#66c3cc">ShippingSpecification</span></code></td>
+</tr>
+</tbody>
+</table>
+<p><code class="inline-code"><span style="color:#66c3cc">Is</span></code> is not forbidden, but it usually adds noise once the value is already
+clearly Boolean.</p>
+<h2 id="parameterized-rules">Parameterized rules</h2>
+<p>Arguments belong on catalog methods. Capture the supplied value in the
+expression rather than reading mutable ambient state:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt; </span><span style="color:#39CC9B">WorthAtLeast</span><span style="color:#BDBDBD">(</span><span style="color:#6C95EB">int</span><span style="color:#BDBDBD"> minimumCents) =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(</span></span>
+<span class="line"><span style="color:#C9A26D">        </span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.worth-at-least"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">        </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">order =&gt; order.</span><span style="color:#66C3CC">TotalCents</span><span style="color:#BDBDBD"> &gt;= minimumCents);</span></span></code></pre>
+<p>Obtain changing values before constructing the rule. For example, pass a
+cutoff into <code class="inline-code"><span style="color:#39CC9B">CreatedBefore</span><span style="color:#BDBDBD">(cutoff)</span></code> instead of reading the current clock inside
+the predicate. This makes both in-memory evaluation and provider
+parameterization predictable.</p>
+<h2 id="name-important-compositions">Name important compositions</h2>
+<p>A named composition preserves its child tree while presenting a useful domain
+boundary:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Expose</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#BDBDBD"> Spec&lt;Order&gt; CanShip =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Paid</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">And</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">HasDeliveryAddress)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Not</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">Suspended)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Named</span><span style="color:#BDBDBD">(</span></span>
+<span class="line"><span style="color:#C9A26D">            </span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.can-ship"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">            failure: </span><span style="color:#C9A26D">"The order is not ready to ship."</span><span style="color:#BDBDBD">);</span></span></code></pre>
+<p>Like a leaf, it is named after the member that declares it unless a name
+follows the ID. Concise rendering stops at <code class="inline-code"><span style="color:#66c3cc">Can</span><span style="color:#BDBDBD"> ship</span></code>; diagnostics and
+translators can still walk the paid, address, and suspension rules beneath it.</p>
+<p>Failure messages should describe the failed condition without exposing
+candidate values. Optional codes and paths are useful for machines; explicit
+context is snapshotted and should contain only deliberately non-sensitive data.</p>
+<h2 id="choose-what-becomes-a-domain-property">Choose what becomes a domain property</h2>
+<p><code class="inline-code"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Expose</span><span style="color:#BDBDBD">]</span></code> generates a Boolean extension property for an argument-free rule.
+Use it for domain concepts that genuinely improve a call site, such as
+<code class="inline-code"><span style="color:#BDBDBD">order.</span><span style="color:#66C3CC">CanShip</span></code>. Parameterized rules cannot become properties because their
+arguments would have nowhere to go.</p>
+<p>The generator caches zero-argument rules as stable definitions. Parameterized
+rules are constructed per invocation, so argument values are never used as a
+global cache key.</p>
+<h2 id="catalog-shapes-are-intentionally-strict">Catalog shapes are intentionally strict</h2>
+<p>A catalog must be a top-level, non-generic, static partial class. Rules may be
+public static get-only properties or public static readonly fields. Mutable
+fields, settable properties, generic rule methods, and <code class="inline-code"><span style="color:#6C95EB">ref</span></code> or <code class="inline-code"><span style="color:#BDBDBD">out</span></code>
+parameters are compile-time errors rather than members that quietly disappear:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> Unsupported_rule_shapes_are_reported_instead_of_silently_disappearing</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#6C95EB">    const</span><span style="color:#6C95EB"> string</span><span style="color:#BDBDBD"> source = </span><span style="color:#C9A26D">"""</span></span>
+<span class="line"><span style="color:#C9A26D">        using FluentSpecifications;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C9A26D">        public sealed class Order;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C9A26D">        [SpecificationSet&lt;Order&gt;]</span></span>
+<span class="line"><span style="color:#C9A26D">        public static partial class OrderRules</span></span>
+<span class="line"><span style="color:#C9A26D">        {</span></span>
+<span class="line"><span style="color:#C9A26D">            public static Spec&lt;Order&gt; Mutable =</span></span>
+<span class="line"><span style="color:#C9A26D">                Spec.For&lt;Order&gt;("order.mutable", "Mutable", _ =&gt; true);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C9A26D">            public static Spec&lt;Order&gt; Settable { get; set; } =</span></span>
+<span class="line"><span style="color:#C9A26D">                Spec.For&lt;Order&gt;("order.settable", "Settable", _ =&gt; true);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C9A26D">            public static Spec&lt;Order&gt; Generic&lt;T&gt;(T value) =&gt;</span></span>
+<span class="line"><span style="color:#C9A26D">                Spec.For&lt;Order&gt;("order.generic", "Generic", _ =&gt; value != null);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C9A26D">            public static Spec&lt;Order&gt; WithOutput(out int value)</span></span>
+<span class="line"><span style="color:#C9A26D">            {</span></span>
+<span class="line"><span style="color:#C9A26D">                value = 1;</span></span>
+<span class="line"><span style="color:#C9A26D">                return Spec.For&lt;Order&gt;("order.output", "Output", _ =&gt; true);</span></span>
+<span class="line"><span style="color:#C9A26D">            }</span></span>
+<span class="line"><span style="color:#C9A26D">        }</span></span>
+<span class="line"><span style="color:#C9A26D">        """</span><span style="color:#BDBDBD">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> result = </span><span style="color:#39CC9B">Run</span><span style="color:#BDBDBD">(source);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> diagnostics = result.</span><span style="color:#66C3CC">Diagnostics</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Where</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">item =&gt; item.</span><span style="color:#66C3CC">Id</span><span style="color:#BDBDBD"> == </span><span style="color:#C9A26D">"FSPEC004"</span><span style="color:#BDBDBD">)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">ToArray</span><span style="color:#BDBDBD">();</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#ED94C0">4</span><span style="color:#BDBDBD">, diagnostics.</span><span style="color:#66C3CC">Length</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">All</span><span style="color:#BDBDBD">(diagnostics, diagnostic =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">        Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(DiagnosticSeverity.</span><span style="color:#66C3CC">Error</span><span style="color:#BDBDBD">, diagnostic.</span><span style="color:#66C3CC">Severity</span><span style="color:#BDBDBD">));</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<p>The source generator also diagnoses invalid catalogs, exposed names that hide
+instance members, and projects whose language version is older than C# 14 (the
+first with extension properties).</p>
+<h2 id="keep-predicates-boring">Keep predicates boring</h2>
+<p>Specification predicates should be deterministic and free of I/O. Avoid:</p>
+<ul>
+<li>mutable global or closure state;</li>
+<li>clocks read from inside the expression;</li>
+<li>network, filesystem, or database calls;</li>
+<li>logging or mutation as a side effect; and</li>
+<li>domain methods unless every target provider is known to translate them.</li>
+</ul>
+<p>Async rules are a separate abstraction. A synchronous Boolean expression is
+what makes one rule tree usable for memory, diagnostics, and provider
+translation.</p>
+<h3 id="rule-properties-are-built-once">Rule properties are built once</h3>
+<p>The generated connectors build each zero-argument rule once and reuse it. A
+property that reads ambient state, such as the current tenant or time, while it
+builds its expression keeps the first value it saw on every connector, while a
+direct call to the property sees the current one. Nothing reports this, so never
+read ambient state in a rule property. Make the value a parameter instead:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> A_rule_property_that_reads_ambient_state_is_frozen_at_first_connector_use</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#BDBDBD">    AmbientTenant.</span><span style="color:#66C3CC">Current</span><span style="color:#BDBDBD"> = </span><span style="color:#ED94C0">1</span><span style="color:#BDBDBD">;</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> candidate = new </span><span style="color:#C191FF">Ticket</span><span style="color:#BDBDBD">(TenantId: </span><span style="color:#ED94C0">2</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">False</span><span style="color:#BDBDBD">(Open.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">InCurrentTenant</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(candidate));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    AmbientTenant.</span><span style="color:#66C3CC">Current</span><span style="color:#BDBDBD"> = </span><span style="color:#ED94C0">2</span><span style="color:#BDBDBD">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">True</span><span style="color:#BDBDBD">(InCurrentTenant.</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(candidate));</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">False</span><span style="color:#BDBDBD">(Open.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">InCurrentTenant</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(candidate));</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> A_value_passed_as_an_argument_is_read_every_time</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> candidate = new </span><span style="color:#C191FF">Ticket</span><span style="color:#BDBDBD">(TenantId: </span><span style="color:#ED94C0">2</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">False</span><span style="color:#BDBDBD">(Open.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">InTenant</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="tenant:" aria-hidden="true"></span><span style="color:#ED94C0">1</span><span style="color:#BDBDBD">).</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(candidate));</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">True</span><span style="color:#BDBDBD">(Open.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">InTenant</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="tenant:" aria-hidden="true"></span><span style="color:#ED94C0">2</span><span style="color:#BDBDBD">).</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(candidate));</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+</div><nav class="doc-pagination" aria-label="Adjacent documentation"><a href="/docs/getting-started/"><span>Previous</span><strong>Getting started</strong></a><a class="next" href="/docs/composition/"><span>Next</span><strong>Composition</strong></a></nav></article><aside class="page-toc" aria-label="On this page"><p class="sidebar-label">On this page</p><ol><li><a href="#start-with-a-named-leaf">Start with a named leaf</a></li><li><a href="#refer-to-an-id-without-repeating-it">Refer to an ID without repeating it</a></li><li><a href="#parameterized-rules">Parameterized rules</a></li><li><a href="#name-important-compositions">Name important compositions</a></li><li><a href="#choose-what-becomes-a-domain-property">Choose what becomes a domain property</a></li><li><a href="#catalog-shapes-are-intentionally-strict">Catalog shapes are intentionally strict</a></li><li><a href="#keep-predicates-boring">Keep predicates boring</a></li></ol></aside></div></main><footer class="site-footer"><div class="site-shell footer-inner"><p>Business rules should sound like the business.</p><p>Designed by Dan Marshall. Read more on <a href="https://blog.danmarshall.dev">his blog</a>.</p></div></footer><script type="module">var e=`Copy code`,t=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg>`;for(let n of document.querySelectorAll(`.prose pre, .code-window pre`)){if(n.parentElement?.classList.contains(`code-block`))continue;let r=document.createElement(`div`);r.className=`code-block`,n.before(r),r.append(n);let i=document.createElement(`button`);i.type=`button`,i.className=`copy-button`,i.setAttribute(`aria-label`,e),i.innerHTML=t,i.addEventListener(`click`,async()=>{let r=n.querySelector(`code`)?.textContent??n.textContent??``;try{await navigator.clipboard.writeText(r)}catch{return}i.dataset.copied=`true`,i.setAttribute(`aria-label`,`Copied`),i.innerHTML=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 5" /></svg>`,setTimeout(()=>{delete i.dataset.copied,i.setAttribute(`aria-label`,e),i.innerHTML=t},2e3)}),r.append(i)}</script></body></html>

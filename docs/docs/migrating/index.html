@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#2b2d30"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Migrating · Fluent Specifications</title><meta name="description" content="Move from 2.x to 3.0 by renaming negation and rule definitions, and from 1.x to 2.0 by moving to .NET 11 and accounting for changed failure shapes and repository behaviour."><link rel="canonical" href="https://fluent-specifications.danmarshall.dev/docs/migrating/"><meta property="og:type" content="website"><meta property="og:site_name" content="Fluent Specifications"><meta property="og:title" content="Migrating · Fluent Specifications"><meta property="og:description" content="Move from 2.x to 3.0 by renaming negation and rule definitions, and from 1.x to 2.0 by moving to .NET 11 and accounting for changed failure shapes and repository behaviour."><meta property="og:url" content="https://fluent-specifications.danmarshall.dev/docs/migrating/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Migrating · Fluent Specifications"><meta name="twitter:description" content="Move from 2.x to 3.0 by renaming negation and rule definitions, and from 1.x to 2.0 by moving to .NET 11 and accounting for changed failure shapes and repository behaviour."><link rel="stylesheet" href="/_astro/BaseLayout.DUXNWZre.css"></head><body><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="site-shell header-inner"><a class="brand" href="/" aria-label="Fluent Specifications home"><img class="brand-mark" src="/logo.svg" alt="" width="32" height="32"><span>Fluent Specifications</span></a><nav class="primary-nav" aria-label="Primary navigation"><a class="active" href="/docs/getting-started/">Docs</a><a href="/docs/ef-core/">EF Core</a><a href="/docs/testing/">Tests</a><a href="https://github.com/DanMarshall909/fluent-specifications">GitHub</a><a href="https://blog.danmarshall.dev">Blog</a></nav></div></header><main id="main-content"><div class="site-shell docs-grid"><aside class="docs-sidebar" aria-label="Documentation navigation"><p class="sidebar-label">Documentation</p><nav><ol><li><a href="/docs/why-specifications/">Why specifications</a></li><li><a href="/docs/getting-started/">Getting started</a></li><li><a href="/docs/defining-rules/">Defining rules</a></li><li><a href="/docs/composition/">Composition</a></li><li><a href="/docs/diagnostics/">Diagnostics</a></li><li><a href="/docs/repositories/">Repository extension</a></li><li><a href="/docs/ef-core/">Entity Framework Core</a></li><li><a href="/docs/testing/">Testing the behavior</a></li><li><a href="/docs/reference/">Reference and boundaries</a></li><li><a href="/docs/prior-art/">Prior art and design lineage</a></li><li><a class="active" aria-current="page" href="/docs/migrating/">Migrating</a></li></ol></nav></aside><article class="doc-article"><header class="doc-header"><p class="eyebrow">Reference</p><h1>Migrating</h1><p class="doc-lead">Move from 2.x to 3.0 by renaming negation and rule definitions, and from 1.x to 2.0 by moving to .NET 11 and accounting for changed failure shapes and repository behaviour.</p></header><div class="prose"><h2 id="migrating-from-2x-to-30">Migrating from 2.x to 3.0</h2>
+<p>3.0.0 changes how rules are written, not what they do. Rule IDs, failure
+shapes, node paths, translation error codes, and serialized results are the
+same as in 2.0, so nothing stored or sent to a client changes.</p>
+<p>3.0.0 and 3.0.1 have the same requirements as 2.0: <code>net11.0</code>, C# 15, and EF
+Core 11 for the EF Core package. From 3.1.0 every package also has a <code>net10.0</code>
+build, which needs C# 14 and, for the EF Core package, EF Core 10. Upgrade every
+package to the same version together.</p>
+<h3 id="breaking-changes">Breaking changes</h3>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span style="color:#66c3cc">AndNot</span></code> and <code class="inline-code"><span style="color:#66c3cc">OrNot</span></code> are removed from <code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> and from searches</td>
+<td>Write <code class="inline-code"><span style="color:#66c3cc">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span></code> and <code class="inline-code"><span style="color:#66c3cc">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span></code>: <code class="inline-code"><span style="color:#66c3cc">Paid</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">AndNot</span><span style="color:#BDBDBD">(</span><span style="color:#66c3cc">Suspended</span><span style="color:#BDBDBD">)</span></code> becomes <code class="inline-code"><span style="color:#66c3cc">Paid</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Not</span><span style="color:#BDBDBD">(</span><span style="color:#66c3cc">Suspended</span><span style="color:#BDBDBD">)</span></code>, and the generated <code class="inline-code"><span style="color:#66c3cc">Paid</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">AndNot</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Suspended</span></code> becomes <code class="inline-code"><span style="color:#66c3cc">Paid</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Suspended</span></code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Define</span></code> is renamed <code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code></td>
+<td>Replace <code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Define</span></code> with <code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code>; the arguments are unchanged</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">SearchField</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Define</span></code> is renamed <code class="inline-code"><span style="color:#c191ff">SearchField</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code></td>
+<td>Replace <code class="inline-code"><span style="color:#c191ff">SearchField</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Define</span></code> with <code class="inline-code"><span style="color:#c191ff">SearchField</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code>; the arguments are unchanged</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">T</span><span style="color:#BDBDBD">&gt;.</span><span style="color:#66C3CC">Named</span></code> takes an optional name and a compiler-supplied <code class="inline-code"><span style="color:#BDBDBD">declaringMember</span></code></td>
+<td>Source compiles unchanged. Recompile any assembly built against 2.x, which otherwise fails with <code class="inline-code"><span style="color:#66c3cc">MissingMethodException</span></code>. Passing <code class="inline-code"><span style="color:#BDBDBD">name: </span><span style="color:#6C95EB">null</span></code> now infers the name instead of throwing</td>
+</tr>
+<tr>
+<td>The generator adds a nested <code class="inline-code"><span style="color:#66c3cc">Ids</span></code> class to every catalog</td>
+<td>Nothing, unless code inside a catalog refers to something else called <code class="inline-code"><span style="color:#66c3cc">Ids</span></code>, which now means the nested class: qualify that reference. A catalog that declares its own <code class="inline-code"><span style="color:#66c3cc">Ids</span></code> member is left alone</td>
+</tr>
+<tr>
+<td>The generator warns with <code class="inline-code"><span style="color:#66c3cc">FSPEC008</span></code> when two catalogs in a project declare the same rule ID</td>
+<td>Give each rule its own ID. A build that treats warnings as errors fails until you do, or until you suppress the warning where sharing is intended</td>
+</tr>
+</tbody>
+</table>
+<p>The first three are a find-and-replace across the solution. Generated catalogs
+need no other change: the rule members they generate already follow <code class="inline-code"><span style="color:#66c3cc">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span></code>
+and <code class="inline-code"><span style="color:#66c3cc">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span></code>.</p>
+<h3 id="negation-reads-as-separate-words">Negation reads as separate words</h3>
+<p><code class="inline-code"><span style="color:#66c3cc">Not</span></code> is now a member of the connector, so a chain keeps <code class="inline-code"><span style="color:#66c3cc">And</span></code>, <code class="inline-code"><span style="color:#66c3cc">Or</span></code>, and <code class="inline-code"><span style="color:#66c3cc">Not</span></code>
+apart. The rule tree, the rendering, and the diagnostics are the ones <code class="inline-code"><span style="color:#66c3cc">AndNot</span></code>
+and <code class="inline-code"><span style="color:#66c3cc">OrNot</span></code> produced:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> Spec</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt; </span><span style="color:#39CC9B">ReadyToShip</span><span style="color:#BDBDBD">() =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    CanShip.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">HighPriority</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Not</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Suspended</span><span style="color:#BDBDBD">;</span></span></code></pre>
+<h3 id="definitions-can-drop-the-name">Definitions can drop the name</h3>
+<p><code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">For</span></code> and <code class="inline-code"><span style="color:#66c3cc">Named</span></code> name a rule after the property or method that declares
+it, so a definition no longer has to repeat it. Definitions that pass a name
+keep it:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#BDBDBD"> Spec&lt;Order&gt; HasDeliveryAddress =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Spec.</span><span style="color:#39CC9B">For</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">&gt;(</span></span>
+<span class="line"><span style="color:#C9A26D">        </span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.has-delivery-address"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">        </span><span class="parameter-hint" data-parameter-hint="predicate:" aria-hidden="true"></span><span style="color:#BDBDBD">order =&gt; order.</span><span style="color:#66C3CC">HasDeliveryAddress</span><span style="color:#BDBDBD">);</span></span></code></pre>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Expose</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#BDBDBD"> Spec&lt;Order&gt; CanShip =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    Paid</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">And</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">HasDeliveryAddress)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Not</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">Suspended)</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">Named</span><span style="color:#BDBDBD">(</span></span>
+<span class="line"><span style="color:#C9A26D">            </span><span class="parameter-hint" data-parameter-hint="id:" aria-hidden="true"></span><span style="color:#C9A26D">"order.can-ship"</span><span style="color:#BDBDBD">,</span></span>
+<span class="line"><span style="color:#BDBDBD">            failure: </span><span style="color:#C9A26D">"The order is not ready to ship."</span><span style="color:#BDBDBD">);</span></span></code></pre>
+<p>The ID stays explicit, so renaming a member renames the rule without changing
+its ID. <a href="/docs/defining-rules/">Defining rules</a> has the details.</p>
+<h3 id="also-in-30">Also in 3.0</h3>
+<p>These need no change to existing code:</p>
+<ul>
+<li>Each catalog has generated constants for its rule IDs, such as
+<code class="inline-code"><span style="color:#c191ff">OrderRules</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Ids</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Paid</span></code>, so tests and client mappings stop repeating the string.</li>
+<li>A rule read directly from its catalog, such as <code class="inline-code"><span style="color:#c191ff">OrderRules</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Paid</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Matches</span><span style="color:#BDBDBD">(order)</span></code>,
+is no longer compiled on every access. Rules whose predicates differ only in
+the values they captured share one compiled form.</li>
+<li><code class="inline-code"><span style="color:#66c3cc">Matches</span></code> and <code class="inline-code"><span style="color:#66c3cc">Check</span></code> evaluate a chain of any depth. A chain of 100,000 rules
+built with <code class="inline-code"><span style="color:#c191ff">Spec</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">AllOf</span></code> used to overflow the stack.</li>
+</ul>
+<h2 id="migrating-from-1x-to-20">Migrating from 1.x to 2.0</h2>
+<h3 id="ef-core-with-query-filters-add-one-line">EF Core with query filters: add one line</h3>
+<p>If you use the EF Core package and any entity has a global query filter, register the
+query filter guard, or the repository refuses every rule with
+<code>ef-core-query-filter-guard-missing</code>:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> static</span><span style="color:#C191FF"> IServiceCollection</span><span style="color:#39CC9B"> AddTenantData</span><span style="color:#BDBDBD">(</span></span>
+<span class="line"><span style="color:#6C95EB">    this</span><span style="color:#C191FF"> IServiceCollection</span><span style="color:#BDBDBD"> services,</span></span>
+<span class="line"><span style="color:#6C95EB">    string</span><span style="color:#BDBDBD"> connectionString) =&gt;</span></span>
+<span class="line"><span style="color:#BDBDBD">    services</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">AddDbContext</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">TenantDbContext</span><span style="color:#BDBDBD">&gt;(options =&gt; options</span></span>
+<span class="line"><span style="color:#BDBDBD">            .</span><span style="color:#39CC9B">UseSqlite</span><span style="color:#BDBDBD">(connectionString)</span></span>
+<span class="line"><span style="color:#BDBDBD">            .</span><span style="color:#39CC9B">UseSpecificationQueryFilterGuard</span><span style="color:#BDBDBD">())</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">AddScoped</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">DbContext</span><span style="color:#BDBDBD">&gt;(provider =&gt; provider.</span><span style="color:#39CC9B">GetRequiredService</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">TenantDbContext</span><span style="color:#BDBDBD">&gt;())</span></span>
+<span class="line"><span style="color:#BDBDBD">        .</span><span style="color:#39CC9B">AddScoped</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="serviceType:" aria-hidden="true"></span><span style="color:#BDBDBD">typeof(</span><span style="color:#C191FF">IReadRepository</span><span style="color:#BDBDBD">&lt;&gt;), </span><span class="parameter-hint" data-parameter-hint="implementationType:" aria-hidden="true"></span><span style="color:#BDBDBD">typeof(</span><span style="color:#C191FF">EntityFrameworkRepository</span><span style="color:#BDBDBD">&lt;&gt;));</span></span></code></pre>
+<p><a href="/docs/ef-core/#global-filters-still-apply">The EF Core guide</a> says what it guarantees.</p>
+<h3 id="requirements">Requirements</h3>
+<p>2.0.0 targets <code>net11.0</code> only and is built with C# 15. The EF Core package
+requires EF Core 11. Releases up to 3.0.1 keep those requirements. From 3.1.0
+every package also has a <code>net10.0</code> build, so a project on .NET 10 can move
+straight from 1.1.0 to 3.1.0 or later and apply the changes on this page.</p>
+<p>The Repositories, Expressions, and EntityFrameworkCore packages are first published
+at 2.0.0, and have a .NET 10 build from 3.1.0. Rows below
+about the EF adapter matter only if you built it from source, for example as the
+unreleased development version 1.2.0. Keep all packages on the same version.</p>
+<h3 id="breaking-changes-1">Breaking changes</h3>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2.0.0 to 3.0.1 contain only <code>net11.0</code> assets and require EF Core 11</td>
+<td>Upgrade the application to .NET 11, or go to 3.1.0 or later, which also runs on .NET 10 with EF Core 10</td>
+</tr>
+<tr>
+<td>A <code>spec.not</code> failure now has causes</td>
+<td>Code that expects an empty list must read or ignore them</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">RuleFailureKind</span></code> gains <code class="inline-code"><span style="color:#66c3cc">Matched</span></code></td>
+<td>Handle it in exhaustive switches</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#BDBDBD">a.</span><span style="color:#66C3CC">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">b</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Or</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">c</span></code> reports one <code>spec.or</code> group with three causes</td>
+<td>Do not rely on nested groups or their node paths</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">EvaluationError</span></code> gains <code class="inline-code"><span style="color:#66c3cc">ExceptionType</span></code> and <code class="inline-code"><span style="color:#66c3cc">ExceptionMessage</span></code></td>
+<td>Update positional deconstruction</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">EvaluationError</span><span style="color:#BDBDBD">.</span><span style="color:#66C3CC">Exception</span></code> is nullable and <code class="inline-code"><span style="color:#6C95EB">null</span></code> after deserialization</td>
+<td>Handle the missing exception, or use the two text members</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">CheckOutcome</span></code>, <code class="inline-code"><span style="color:#c191ff">DiagnosticMode</span></code>, <code class="inline-code"><span style="color:#c191ff">RuleFailureKind</span></code>, and <code class="inline-code"><span style="color:#c191ff">SearchSortDirection</span></code> serialize as names</td>
+<td>Update readers that expect numbers; .NET readers still accept numbers</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">CheckResult</span></code> rejects an outcome that contradicts its failures and errors, and diagnostic records reject nulls and undefined enum values</td>
+<td>Fix test doubles that build such results</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">EvaluationError</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">ToString</span><span style="color:#BDBDBD">()</span></code>, equality, and hash code omit the exception</td>
+<td>Compare or log <code class="inline-code"><span style="color:#c191ff">Exception</span></code> explicitly where you need it</td>
+</tr>
+<tr>
+<td>The EF adapter refuses a model with query filters when the guard is not registered, with <code>ef-core-query-filter-guard-missing</code></td>
+<td>Add <code class="inline-code"><span style="color:#39CC9B">UseSpecificationQueryFilterGuard</span><span style="color:#BDBDBD">()</span></code> to the context’s options</td>
+</tr>
+<tr>
+<td>The EF adapter refuses rules and sorts that bring <code class="inline-code"><span style="color:#66c3cc">IgnoreQueryFilters</span></code> into a query, with <code>ef-core-query-filter-bypass-refused</code></td>
+<td>Move that query into infrastructure</td>
+</tr>
+<tr>
+<td>Unmapped entities and untranslatable global filters report <code>ef-core-entity-set-unqueryable</code></td>
+<td>Update code that matches error codes</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span style="color:#c191ff">SpecificationTranslationException</span></code> has an inner exception</td>
+<td>Check that logging it is acceptable</td>
+</tr>
+</tbody>
+</table>
+<p>The starter package, rule definitions, composition syntax, searches, and the
+<code class="inline-code"><span style="color:#c191ff">IReadRepository</span><span style="color:#BDBDBD">&lt;</span><span style="color:#c191ff">T</span><span style="color:#BDBDBD">&gt;</span></code> contract are unchanged.</p>
+<h3 id="negation">Negation</h3>
+<p>In 1.x the negation failure said only that some rule was expected not to match.
+In 2.0 it names the rule:</p>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> Failed_negation_identifies_the_negated_rule_as_its_cause</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> rule = Paid.</span><span style="color:#66C3CC">And</span><span style="color:#BDBDBD">.</span><span style="color:#39CC9B">Not</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="right:" aria-hidden="true"></span><span style="color:#BDBDBD">Archived);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> result = rule.</span><span style="color:#39CC9B">Check</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="candidate:" aria-hidden="true"></span><span style="color:#BDBDBD">new </span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">(Paid: </span><span style="color:#6C95EB">true</span><span style="color:#BDBDBD">, Archived: </span><span style="color:#6C95EB">true</span><span style="color:#BDBDBD">));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> negation = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(result.</span><span style="color:#66C3CC">Failures</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(Spec.</span><span style="color:#66C3CC">NegationRuleId</span><span style="color:#BDBDBD">, negation.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(RuleFailureKind.</span><span style="color:#66C3CC">Negation</span><span style="color:#BDBDBD">, negation.</span><span style="color:#66C3CC">Kind</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> negated = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(negation.</span><span style="color:#66C3CC">Causes</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(RuleFailureKind.</span><span style="color:#66C3CC">Matched</span><span style="color:#BDBDBD">, negated.</span><span style="color:#66C3CC">Kind</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"order.archived"</span><span style="color:#BDBDBD">, negated.</span><span style="color:#66C3CC">RuleId</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"Archived"</span><span style="color:#BDBDBD">, negated.</span><span style="color:#66C3CC">Name</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"Archived matched."</span><span style="color:#BDBDBD">, negated.</span><span style="color:#66C3CC">Message</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"$.right.not"</span><span style="color:#BDBDBD">, negated.</span><span style="color:#66C3CC">NodePath</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(ArchivedContextValue, negated.</span><span style="color:#66C3CC">Context</span><span style="color:#BDBDBD">[ArchivedContextKey]);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<h3 id="evaluation-errors">Evaluation errors</h3>
+<pre class="astro-code jetbrains-dark" style="background-color:#1e1f22;color:#bdbdbd; overflow-x: auto;" tabindex="0" data-language="csharp"><code><span class="line"><span style="color:#BDBDBD">[</span><span style="color:#C191FF">Fact</span><span style="color:#BDBDBD">]</span></span>
+<span class="line"><span style="color:#6C95EB">public</span><span style="color:#6C95EB"> void</span><span style="color:#39CC9B"> The_original_exception_stays_available_in_process_and_out_of_the_text</span><span style="color:#BDBDBD">()</span></span>
+<span class="line"><span style="color:#BDBDBD">{</span></span>
+<span class="line"><span style="color:#6C95EB">    var</span><span style="color:#BDBDBD"> error = Assert.</span><span style="color:#39CC9B">Single</span><span style="color:#BDBDBD">(Broken.</span><span style="color:#39CC9B">Check</span><span style="color:#BDBDBD">(</span><span class="parameter-hint" data-parameter-hint="candidate:" aria-hidden="true"></span><span style="color:#BDBDBD">new </span><span style="color:#C191FF">Order</span><span style="color:#BDBDBD">()).</span><span style="color:#66C3CC">Errors</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">IsType</span><span style="color:#BDBDBD">&lt;</span><span style="color:#C191FF">InvalidOperationException</span><span style="color:#BDBDBD">&gt;(error.</span><span style="color:#66C3CC">Exception</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">Equal</span><span style="color:#BDBDBD">(ErrorMessage, error.</span><span style="color:#66C3CC">ExceptionMessage</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">DoesNotContain</span><span style="color:#BDBDBD">(ErrorMessage, error.</span><span style="color:#39CC9B">ToString</span><span style="color:#BDBDBD">(), StringComparison.</span><span style="color:#66C3CC">Ordinal</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">    Assert.</span><span style="color:#39CC9B">DoesNotContain</span><span style="color:#BDBDBD">(</span><span style="color:#C9A26D">"TargetSite"</span><span style="color:#BDBDBD">, JsonSerializer.</span><span style="color:#39CC9B">Serialize</span><span style="color:#BDBDBD">(error), StringComparison.</span><span style="color:#66C3CC">Ordinal</span><span style="color:#BDBDBD">);</span></span>
+<span class="line"><span style="color:#BDBDBD">}</span></span></code></pre>
+<h3 id="scripts">Scripts</h3>
+<p>Contributors: the release scripts are now bash, and the <code>.ps1</code> files forward to
+them. The parameters are unchanged. The wrappers need bash, which Git for
+Windows provides. They report failure through <code>$LASTEXITCODE</code> instead of throwing.</p>
+</div><nav class="doc-pagination" aria-label="Adjacent documentation"><a href="/docs/prior-art/"><span>Previous</span><strong>Prior art and design lineage</strong></a></nav></article><aside class="page-toc" aria-label="On this page"><p class="sidebar-label">On this page</p><ol><li><a href="#migrating-from-2x-to-30">Migrating from 2.x to 3.0</a></li><li><a href="#migrating-from-1x-to-20">Migrating from 1.x to 2.0</a></li></ol></aside></div></main><footer class="site-footer"><div class="site-shell footer-inner"><p>Business rules should sound like the business.</p><p>Designed by Dan Marshall. Read more on <a href="https://blog.danmarshall.dev">his blog</a>.</p></div></footer><script type="module">var e=`Copy code`,t=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg>`;for(let n of document.querySelectorAll(`.prose pre, .code-window pre`)){if(n.parentElement?.classList.contains(`code-block`))continue;let r=document.createElement(`div`);r.className=`code-block`,n.before(r),r.append(n);let i=document.createElement(`button`);i.type=`button`,i.className=`copy-button`,i.setAttribute(`aria-label`,e),i.innerHTML=t,i.addEventListener(`click`,async()=>{let r=n.querySelector(`code`)?.textContent??n.textContent??``;try{await navigator.clipboard.writeText(r)}catch{return}i.dataset.copied=`true`,i.setAttribute(`aria-label`,`Copied`),i.innerHTML=`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 5" /></svg>`,setTimeout(()=>{delete i.dataset.copied,i.setAttribute(`aria-label`,e),i.innerHTML=t},2e3)}),r.append(i)}</script></body></html>
