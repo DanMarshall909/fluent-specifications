@@ -56,12 +56,11 @@ The primary search example is fully generated from the entity's rule and field
 catalogs—without a lambda, string field name, operator overload, `DbSet`, or
 `IQueryable`:
 
-```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:priorityOrders"
-var search = Order.Search
+```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShipping|local:priorityOrders"
+var priorityOrders = Order.Search
     .Matching.CanShip.And.HighPriority
     .Sorted.By.CreatedAt.Desc
-    .Then.By.Id.Asc
-    .Page(2).OfSize(50);
+    .Then.By.Id.Asc;
 ```
 
 The example application composes an immutable rule without overloaded Boolean

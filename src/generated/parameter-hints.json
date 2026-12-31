@@ -462,16 +462,17 @@
       "name": "candidates"
     }
   ],
-  "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:search": [
+  "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:priorityOrders": [
     {
-      "offset": 125,
+      "offset": 133,
       "name": "number"
     },
     {
-      "offset": 135,
+      "offset": 143,
       "name": "size"
     }
   ],
+  "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShipping|local:priorityOrders": [],
   "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.ReadyToShip": [],
   "M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.ShouldDispatch(FluentSpecifications.Examples.OrderFulfilment.Order)": [],
   "M:FluentSpecifications.Expressions.Tests.ExpressionSpecTranslatorTests.Prepared_expression_preserves_nested_lambda_parameters": [

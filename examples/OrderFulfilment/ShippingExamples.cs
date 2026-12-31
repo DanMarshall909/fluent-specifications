@@ -14,6 +14,16 @@ public static class ShippingExamples
     public static Spec<Order> ValuableOrder(int minimumCents) =>
         CanShip.And.WorthAtLeast(minimumCents);
 
+    public static Search<Order> PriorityShipping()
+    {
+        var priorityOrders = Order.Search
+            .Matching.CanShip.And.HighPriority
+            .Sorted.By.CreatedAt.Desc
+            .Then.By.Id.Asc;
+
+        return priorityOrders;
+    }
+
     public static PagedSearch<Order> PriorityShippingPage()
     {
         var priorityOrders = Order.Search
