@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import { jetbrainsDarkTheme } from './tools/jetbrains-dark-theme.mjs';
 import { parameterHintTransformer } from './tools/parameter-hint-transformer.mjs';
 
 export default defineConfig({
@@ -10,7 +11,7 @@ export default defineConfig({
   },
   markdown: {
     shikiConfig: {
-      theme: 'github-dark',
+      theme: jetbrainsDarkTheme,
       transformers: [parameterHintTransformer()],
     },
   },

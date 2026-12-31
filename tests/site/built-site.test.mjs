@@ -59,8 +59,10 @@ test('C# examples render subtle generated parameter hints', () => {
 test('the homepage hero is the fluent search and shows generated page hints', () => {
   const html = readFileSync(join(outputRoot, 'index.html'), 'utf8');
 
-  assert.match(html, /Matching[^<]*CanShip[^<]*And[^<]*HighPriority/s);
-  assert.match(html, /Sorted[^<]*By[^<]*CreatedAt[^<]*Desc/s);
+  const text = html.replace(/<[^>]+>/g, '');
+
+  assert.match(text, /\.Matching\.CanShip\.And\.HighPriority/, 'the hero text must not depend on how the code theme splits tokens');
+  assert.match(text, /\.Sorted\.By\.CreatedAt\.Desc/);
   assert.match(html, /data-parameter-hint="number:"/);
   assert.match(html, /data-parameter-hint="size:"/);
 });
