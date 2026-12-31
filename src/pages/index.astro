@@ -2,6 +2,7 @@
 import { Code } from 'astro:components';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import snippets from '../generated/snippets.json';
+import { jetbrainsDarkTheme } from '../../tools/jetbrains-dark-theme.mjs';
 import { parameterHintTransformer } from '../../tools/parameter-hint-transformer.mjs';
 
 const description = 'Specifications for modern C#: terse business rules and fluent, provider-neutral searches without exposing IQueryable.';
@@ -36,7 +37,7 @@ const priorityShippingPage = snippets[heroSymbol];
         <Code
           code={priorityShippingPage}
           lang="csharp"
-          theme="github-dark"
+          theme={jetbrainsDarkTheme}
           meta={`symbol="${heroSymbol}"`}
           transformers={[parameterHintTransformer()]}
         />

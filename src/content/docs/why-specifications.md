@@ -129,4 +129,5 @@ appears in more than one place, or must both check an object and select rows.
 
 [Getting started](/docs/getting-started/) installs the package and defines a
 first catalog. The [prior-art notes](/docs/prior-art/) describe the libraries
-that shaped this one.
+that shaped this one. Dan's blog has the
+[2.0 release announcement](https://blog.danmarshall.dev/articles/fluent-specifications-2-0/).

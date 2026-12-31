@@ -13,6 +13,8 @@ const {
   activePath = Astro.url.pathname,
 } = Astro.props;
 const siteName = 'Fluent Specifications';
+const blogUrl = 'https://blog.danmarshall.dev';
+const themeColor = '#2b2d30';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
 ---
@@ -22,8 +24,8 @@ const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f7f5ef" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content={themeColor} />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -49,6 +51,7 @@ const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
           <a href="/docs/ef-core/">EF Core</a>
           <a href="/docs/testing/">Tests</a>
           <a href="https://github.com/DanMarshall909/fluent-specifications">GitHub</a>
+          <a href={blogUrl}>Blog</a>
         </nav>
       </div>
     </header>
@@ -58,7 +61,7 @@ const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
     <footer class="site-footer">
       <div class="site-shell footer-inner">
         <p>Business rules should sound like the business.</p>
-        <p>Designed by Dan Marshall.</p>
+        <p>Designed by Dan Marshall. Read more on <a href={blogUrl}>his blog</a>.</p>
       </div>
     </footer>
   </body>
