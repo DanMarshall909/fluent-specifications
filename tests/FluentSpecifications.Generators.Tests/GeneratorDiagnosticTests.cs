@@ -339,6 +339,141 @@ public sealed class GeneratorDiagnosticTests
     }
 
     [Fact]
+    public void A_rule_id_reused_by_another_catalog_is_reported_at_both_declarations()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            public sealed class Invoice;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>("shared.paid", _ => true);
+
+                public static Spec<Order> Shipped =>
+                    Spec.For<Order>("order.shipped", _ => true);
+            }
+
+            [SpecificationSet<Invoice>]
+            public static partial class InvoiceRules
+            {
+                public static Spec<Invoice> Settled =>
+                    Spec.For<Invoice>("shared.paid", _ => true);
+            }
+            """;
+
+        var reused = Run(source).Diagnostics.Where(IsReusedRuleId).ToArray();
+
+        Assert.Equal(2, reused.Length);
+        Assert.All(reused, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.Contains(reused, diagnostic =>
+            diagnostic.GetMessage() ==
+            "Rule ID 'shared.paid' of 'OrderRules.Paid' is also declared by 'InvoiceRules.Settled'; give each rule its own ID");
+        Assert.Contains(reused, diagnostic =>
+            diagnostic.GetMessage() ==
+            "Rule ID 'shared.paid' of 'InvoiceRules.Settled' is also declared by 'OrderRules.Paid'; give each rule its own ID");
+    }
+
+    [Fact]
+    public void A_reused_rule_id_is_reported_where_the_id_is_written()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>("order.paid", _ => true);
+            }
+
+            [SpecificationSet<Order>]
+            public static partial class BillingRules
+            {
+                public static Spec<Order> CanInvoice =>
+                    OrderRules.Paid.Named("order.paid", "Can invoice");
+            }
+            """;
+
+        var reused = Run(source).Diagnostics.Where(IsReusedRuleId).ToArray();
+
+        Assert.Equal(2, reused.Length);
+        Assert.All(reused, diagnostic =>
+            Assert.Equal(
+                "\"order.paid\"",
+                diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan)));
+    }
+
+    [Fact]
+    public void A_rule_id_reused_by_a_catalog_that_declares_its_own_id_constants_is_reported()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>(Ids.Paid, _ => true);
+
+                public static class Ids
+                {
+                    public const string Paid = "order.paid";
+                }
+            }
+
+            [SpecificationSet<Order>]
+            public static partial class BillingRules
+            {
+                public static Spec<Order> Settled =>
+                    Spec.For<Order>("order.paid", _ => true);
+            }
+            """;
+
+        Assert.Equal(2, Run(source).Diagnostics.Count(IsReusedRuleId));
+    }
+
+    [Fact]
+    public void Rule_ids_that_are_unique_across_catalogs_are_not_reported()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>("order.paid", _ => true);
+
+                public static Spec<Order> WorthAtLeast(int cents) =>
+                    Spec.For<Order>("order.worth-at-least", _ => cents > 0);
+
+                public static Spec<Order> WorthAtLeast(decimal amount) =>
+                    Spec.For<Order>("order.worth-at-least", _ => amount > 0);
+            }
+
+            [SpecificationSet<Order>]
+            public static partial class BillingRules
+            {
+                public static Spec<Order> Settled =>
+                    Spec.For<Order>("order.settled", _ => true);
+            }
+            """;
+
+        Assert.DoesNotContain(Run(source).Diagnostics, IsReusedRuleId);
+    }
+
+    [Fact]
     public void Search_fields_use_the_effective_most_derived_member()
     {
         const string source = """
@@ -569,6 +704,9 @@ public sealed class GeneratorDiagnosticTests
 
         _ = Run(source, treatWarningsAsErrors: true);
     }
+
+    private static bool IsReusedRuleId(Diagnostic diagnostic) =>
+        diagnostic.Id == SpecificationSetGenerator.ReusedRuleIdDiagnosticId;
 
     private static GeneratorDriverRunResult Run(
         string source,

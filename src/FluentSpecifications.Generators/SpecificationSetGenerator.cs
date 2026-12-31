@@ -13,6 +13,9 @@ namespace FluentSpecifications.Generators;
 [Generator(LanguageNames.CSharp)]
 public sealed class SpecificationSetGenerator : IIncrementalGenerator
 {
+    /// <summary>The ID of the diagnostic that reports a rule ID declared by more than one catalog.</summary>
+    public const string ReusedRuleIdDiagnosticId = "FSPEC008";
+
     private const string SpecificationSetAttribute =
         "FluentSpecifications.SpecificationSetAttribute`1";
 
@@ -98,6 +101,15 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         isEnabledByDefault: true,
         helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
 
+    private static readonly DiagnosticDescriptor ReusedRuleId = new(
+        id: ReusedRuleIdDiagnosticId,
+        title: "Rule ID is declared by more than one catalog",
+        messageFormat: "Rule ID '{0}' of '{1}' is also declared by {2}; give each rule its own ID",
+        category: "FluentSpecifications.Usage",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var catalogs = context.SyntaxProvider.ForAttributeWithMetadataName(
@@ -120,6 +132,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 .Where(static group => group.Count() > 1)
                 .Select(static group => group.Key)
                 .ToImmutableHashSet(StringComparer.Ordinal);
+
+            ReportReusedRuleIds(sourceContext, input.Left);
 
             foreach (var catalog in input.Left)
             {
@@ -144,6 +158,40 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         });
     }
 
+    // A rule ID is what a log, a client mapping or a test uses to tell rules apart, so one
+    // ID on rules in two catalogs is ambiguous. Overloads in one catalog may share an ID.
+    private static void ReportReusedRuleIds(
+        SourceProductionContext context,
+        ImmutableArray<CatalogModel> catalogs)
+    {
+        var declarationsById = catalogs
+            .SelectMany(static catalog => catalog.DeclaredRuleIds)
+            .GroupBy(static declaration => declaration.Id, StringComparer.Ordinal);
+
+        foreach (var declarations in declarationsById)
+        {
+            foreach (var declaration in declarations)
+            {
+                var others = declarations
+                    .Where(other => !string.Equals(other.Catalog, declaration.Catalog, StringComparison.Ordinal))
+                    .Select(static other => $"'{other.Member}'")
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(static member => member, StringComparer.Ordinal)
+                    .ToArray();
+
+                if (others.Length > 0)
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        ReusedRuleId,
+                        declaration.Location,
+                        declaration.Id,
+                        declaration.Member,
+                        string.Join(", ", others)));
+                }
+            }
+        }
+    }
+
     private static CatalogModel? CreateCatalog(GeneratorAttributeSyntaxContext context)
     {
         if (context.TargetSymbol is not INamedTypeSymbol catalog ||
@@ -164,7 +212,10 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         var methods = ImmutableArray.CreateBuilder<RuleMethod>();
         var unsupported = ImmutableArray.CreateBuilder<UnsupportedRule>();
         var fields = ImmutableArray.CreateBuilder<FieldModel>();
-        var ruleIds = new RuleIdCollector(context.SemanticModel.Compilation);
+        var ruleIds = new RuleIdCollector(
+            context.SemanticModel.Compilation,
+            catalog.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            catalog.Name);
 
         foreach (var member in catalog.GetMembers())
         {
@@ -302,6 +353,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             catalog.GetMembers(RuleIdsClassName).IsEmpty
                 ? ruleIds.ToImmutable()
                 : ImmutableArray<RuleId>.Empty,
+            ruleIds.Declarations,
             unsupported.ToImmutable(),
             generateSearch,
             searchConflicts,
@@ -864,6 +916,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             ImmutableArray<RuleMethod> methods,
             ImmutableArray<FieldModel> fields,
             ImmutableArray<RuleId> ruleIds,
+            ImmutableArray<DeclaredRuleId> declaredRuleIds,
             ImmutableArray<UnsupportedRule> unsupportedRules,
             bool generateSearch,
             ImmutableArray<string> searchConflicts,
@@ -880,6 +933,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             Methods = methods;
             Fields = fields;
             RuleIds = ruleIds;
+            DeclaredRuleIds = declaredRuleIds;
             UnsupportedRules = unsupportedRules;
             GenerateSearch = generateSearch;
             SearchConflicts = searchConflicts;
@@ -905,6 +959,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         public ImmutableArray<FieldModel> Fields { get; }
 
         public ImmutableArray<RuleId> RuleIds { get; }
+
+        public ImmutableArray<DeclaredRuleId> DeclaredRuleIds { get; }
 
         public ImmutableArray<UnsupportedRule> UnsupportedRules { get; }
 
@@ -932,6 +988,26 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         public string Id { get; }
     }
 
+    /// <summary>A rule ID as one member of one catalog declares it.</summary>
+    private sealed class DeclaredRuleId
+    {
+        public DeclaredRuleId(string id, string catalog, string member, Location location)
+        {
+            Id = id;
+            Catalog = catalog;
+            Member = member;
+            Location = location;
+        }
+
+        public string Id { get; }
+
+        public string Catalog { get; }
+
+        public string Member { get; }
+
+        public Location Location { get; }
+    }
+
     /// <summary>
     /// Reads the ID each rule declares for itself, so that it can be offered as a constant.
     /// A rule has a constant only when its member returns a <c>Spec.For</c> or <c>Named</c>
@@ -940,17 +1016,31 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
     private sealed class RuleIdCollector
     {
         private readonly Compilation _compilation;
+        private readonly string _catalog;
+        private readonly string _catalogName;
         private readonly List<string> _names = new();
         private readonly Dictionary<string, string?> _ids = new(StringComparer.Ordinal);
+        private readonly ImmutableArray<DeclaredRuleId>.Builder _declarations =
+            ImmutableArray.CreateBuilder<DeclaredRuleId>();
 
-        public RuleIdCollector(Compilation compilation)
+        public RuleIdCollector(Compilation compilation, string catalog, string catalogName)
         {
             _compilation = compilation;
+            _catalog = catalog;
+            _catalogName = catalogName;
         }
+
+        /// <summary>Every ID a rule declared, including those of overloads that disagree.</summary>
+        public ImmutableArray<DeclaredRuleId> Declarations => _declarations.ToImmutable();
 
         public void Record(ISymbol rule)
         {
-            var id = DeclaredId(rule);
+            var id = DeclaredId(rule, out var location);
+
+            if (id is not null && location is not null)
+            {
+                _declarations.Add(new DeclaredRuleId(id, _catalog, $"{_catalogName}.{rule.Name}", location));
+            }
 
             if (!_ids.TryGetValue(rule.Name, out var known))
             {
@@ -971,8 +1061,10 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 .Select(name => new RuleId(name, _ids[name]!))
                 .ToImmutableArray();
 
-        private string? DeclaredId(ISymbol rule)
+        private string? DeclaredId(ISymbol rule, out Location? location)
         {
+            location = null;
+
             foreach (var reference in rule.DeclaringSyntaxReferences)
             {
                 if (Unwrap(ReturnedExpression(reference.GetSyntax())) is not InvocationExpressionSyntax invocation)
@@ -997,6 +1089,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                         model.GetConstantValue(arguments[index].Expression) is { HasValue: true, Value: string id } &&
                         !string.IsNullOrWhiteSpace(id))
                     {
+                        location = arguments[index].Expression.GetLocation();
                         return id;
                     }
                 }

@@ -11,3 +11,4 @@ FSPEC004 | FluentSpecifications.Usage | Error | Unsupported rule declaration
 FSPEC005 | FluentSpecifications.Usage | Error | Multiple inferred search catalogs
 FSPEC006 | FluentSpecifications.Usage | Error | Entity search entry-point conflict
 FSPEC007 | FluentSpecifications.Usage | Error | Catalog search-support member conflict
+FSPEC008 | FluentSpecifications.Usage | Warning | Rule ID declared by more than one catalog

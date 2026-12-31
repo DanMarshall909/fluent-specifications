@@ -154,6 +154,7 @@ The library's own failures use the rule IDs `spec.not`, `spec.or`,
 | `FSPEC005` | More than one catalog tries to generate inferred search language for an entity |
 | `FSPEC006` | An entity member would hide `Search`, `Rules`, or `Fields` |
 | `FSPEC007` | A catalog member would collide with a generated search-support type |
+| `FSPEC008` | Rules in different catalogs declare the same rule ID (a warning) |
 
 Search generation is opt-in for 1.x source compatibility. Mark the one catalog
 that owns an entity's inferred search language with `GenerateSearch = true` on
