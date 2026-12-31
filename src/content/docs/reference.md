@@ -145,16 +145,19 @@ The library's own failures use the rule IDs `spec.not`, `spec.or`,
 
 ## Generator diagnostics
 
-| Code | Meaning |
-| --- | --- |
-| `FSPEC001` | The specification catalog shape is invalid |
-| `FSPEC002` | An exposed property would hide an instance member |
-| `FSPEC003` | Generated extension properties require C# 14 or later |
-| `FSPEC004` | A rule member shape cannot be represented safely |
-| `FSPEC005` | More than one catalog tries to generate inferred search language for an entity |
-| `FSPEC006` | An entity member would hide `Search`, `Rules`, or `Fields` |
-| `FSPEC007` | A catalog member would collide with a generated search-support type |
-| `FSPEC008` | Rules in different catalogs declare the same rule ID (a warning) |
+| Code | Meaning | Fix |
+| --- | --- | --- |
+| `FSPEC001` | The catalog is not a top-level, non-generic, static partial class | Make the change the message lists: add `static` or `partial`, remove type parameters, or move the class out of its containing type |
+| `FSPEC002` | An exposed rule would hide an instance member of the entity | Rename the rule or the member, or remove `[Expose]` from the rule |
+| `FSPEC003` | Generated extension properties require C# 14 or later | Set `<LangVersion>` to 14 or later in the project file |
+| `FSPEC004` | A rule member has a shape the generator cannot represent | Make the change the message names: remove a property's `set` accessor, mark a field `readonly`, remove a method's type parameters, or remove `ref` or `out` from the named parameters |
+| `FSPEC005` | More than one catalog generates search language for an entity | Keep `GenerateSearch = true` on the one catalog that owns the entity's search and remove it from the others the message names |
+| `FSPEC006` | An entity member would hide `Search`, `Rules`, or `Fields` | Rename that member, or remove `GenerateSearch = true` from the catalog |
+| `FSPEC007` | A catalog member uses a name reserved for generated search support | Rename that member, or remove `GenerateSearch = true` from the catalog |
+| `FSPEC008` | Rules in different catalogs declare the same rule ID (a warning) | Change the ID of one of the rules the message names |
+
+Every message names what is wrong and ends with the change that fixes it, and
+each diagnostic links to this table.
 
 Search generation is opt-in for 1.x source compatibility. Mark the one catalog
 that owns an entity's inferred search language with `GenerateSearch = true` on

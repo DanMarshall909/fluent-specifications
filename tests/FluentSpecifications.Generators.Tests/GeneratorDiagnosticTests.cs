@@ -372,10 +372,10 @@ public sealed class GeneratorDiagnosticTests
         Assert.All(reused, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
         Assert.Contains(reused, diagnostic =>
             diagnostic.GetMessage() ==
-            "Rule ID 'shared.paid' of 'OrderRules.Paid' is also declared by 'InvoiceRules.Settled'; give each rule its own ID");
+            "Rule ID 'shared.paid' of 'OrderRules.Paid' is also declared by 'InvoiceRules.Settled'; change the ID of one of them so that each rule has its own");
         Assert.Contains(reused, diagnostic =>
             diagnostic.GetMessage() ==
-            "Rule ID 'shared.paid' of 'InvoiceRules.Settled' is also declared by 'OrderRules.Paid'; give each rule its own ID");
+            "Rule ID 'shared.paid' of 'InvoiceRules.Settled' is also declared by 'OrderRules.Paid'; change the ID of one of them so that each rule has its own");
     }
 
     [Fact]
@@ -704,6 +704,285 @@ public sealed class GeneratorDiagnosticTests
 
         _ = Run(source, treatWarningsAsErrors: true);
     }
+
+    [Fact]
+    public void An_invalid_catalog_is_told_which_modifiers_to_add()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>("order.paid", _ => true);
+            }
+            """;
+
+        Assert.Equal(
+            "Specification catalog 'OrderRules' must be a top-level, non-generic, static partial class: " +
+            "add the 'static' modifier; add the 'partial' modifier",
+            MessageOf(Run(source), "FSPEC001"));
+    }
+
+    [Fact]
+    public void A_nested_generic_catalog_is_told_to_move_out_and_drop_its_type_parameters()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            public static partial class Outer
+            {
+                [SpecificationSet<Order>]
+                public static partial class OrderRules<T>
+                {
+                    public static Spec<Order> Paid =>
+                        Spec.For<Order>("order.paid", _ => true);
+                }
+            }
+            """;
+
+        Assert.Equal(
+            "Specification catalog 'OrderRules' must be a top-level, non-generic, static partial class: " +
+            "remove its type parameters; move it out of 'Outer' into a namespace",
+            MessageOf(Run(source), "FSPEC001"));
+    }
+
+    [Fact]
+    public void An_exposed_rule_that_hides_a_member_is_told_how_to_resolve_the_clash()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order
+            {
+                public bool CanShip => false;
+            }
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                [Expose]
+                public static Spec<Order> CanShip =>
+                    Spec.For<Order>("order.can-ship", _ => true);
+            }
+            """;
+
+        Assert.Equal(
+            "Cannot expose rule 'CanShip' on 'Order' because 'Order' already declares an instance member " +
+            "named 'CanShip'; rename the rule or the member, or remove [Expose] from 'OrderRules.CanShip'",
+            MessageOf(Run(source), "FSPEC002"));
+    }
+
+    [Fact]
+    public void An_old_language_version_is_told_which_setting_to_change()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>("order.paid", "Paid", _ => true);
+            }
+            """;
+
+        Assert.Equal(
+            "Specification catalog 'OrderRules' requires C# 14 or later for generated extension properties, " +
+            "but this project compiles as C# 13.0; set <LangVersion> to 14 or later in the project file",
+            MessageOf(Run(source, LanguageVersion.CSharp13), "FSPEC003"));
+    }
+
+    [Fact]
+    public void Each_unsupported_rule_shape_is_told_what_to_change()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Mutable =
+                    Spec.For<Order>("order.mutable", _ => true);
+
+                public static Spec<Order> Settable { get; set; } =
+                    Spec.For<Order>("order.settable", _ => true);
+
+                public static Spec<Order> Generic<T>(T value) =>
+                    Spec.For<Order>("order.generic", _ => value != null);
+
+                public static Spec<Order> WithOutput(int limit, out int value, ref int other)
+                {
+                    value = 1;
+                    return Spec.For<Order>("order.output", _ => true);
+                }
+            }
+            """;
+
+        var messages = Run(source).Diagnostics
+            .Where(item => item.Id == "FSPEC004")
+            .Select(item => item.GetMessage())
+            .ToArray();
+
+        Assert.Contains(
+            "Rule 'Mutable' is not generated: a rule field must be readonly; " +
+            "add the 'readonly' modifier, or declare it as a get-only property",
+            messages);
+        Assert.Contains(
+            "Rule 'Settable' is not generated: a rule property must be get-only; remove its set accessor",
+            messages);
+        Assert.Contains(
+            "Rule 'Generic' is not generated: a rule method cannot be generic; " +
+            "remove its type parameters and give each parameter a concrete type",
+            messages);
+        Assert.Contains(
+            "Rule 'WithOutput' is not generated: a rule parameter cannot be passed by 'ref' or 'out'; " +
+            "remove that modifier from 'value', 'other'",
+            messages);
+    }
+
+    [Fact]
+    public void Competing_search_catalogs_are_named_and_told_which_setting_to_remove()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>(GenerateSearch = true)]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>("order.paid", _ => true);
+            }
+
+            [SpecificationSet<Order>(GenerateSearch = true)]
+            public static partial class ArchiveRules
+            {
+                public static Spec<Order> Archived =>
+                    Spec.For<Order>("order.archived", _ => true);
+            }
+            """;
+
+        var messages = Run(source).Diagnostics
+            .Where(item => item.Id == "FSPEC005")
+            .Select(item => item.GetMessage())
+            .ToArray();
+
+        Assert.Equal(2, messages.Length);
+        Assert.All(messages, message => Assert.Equal(
+            "'Order' has more than one catalog with GenerateSearch = true ('ArchiveRules', 'OrderRules'); " +
+            "keep it on the one catalog that owns 'Order.Search' and remove it from the others",
+            message));
+    }
+
+    [Fact]
+    public void A_hidden_search_entry_point_is_told_how_to_resolve_the_clash()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order
+            {
+                public static object Search => new();
+            }
+
+            [SpecificationSet<Order>(GenerateSearch = true)]
+            public static partial class OrderRules
+            {
+                public static Spec<Order> Ready =>
+                    Spec.For<Order>("order.ready", _ => true);
+            }
+            """;
+
+        Assert.Equal(
+            "Cannot generate 'Order.Search' because 'Order' already declares a member named 'Search'; " +
+            "rename that member, or remove GenerateSearch = true from 'OrderRules'",
+            MessageOf(Run(source), "FSPEC006"));
+    }
+
+    [Fact]
+    public void A_reserved_catalog_member_name_is_told_how_to_resolve_the_clash()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>(GenerateSearch = true)]
+            public static partial class OrderRules
+            {
+                public sealed class SearchRoot;
+
+                public static Spec<Order> Ready =>
+                    Spec.For<Order>("order.ready", _ => true);
+            }
+            """;
+
+        Assert.Equal(
+            "Cannot generate search language for specification catalog 'OrderRules' because it declares " +
+            "a member named 'SearchRoot', a name reserved for generated search support; " +
+            "rename 'OrderRules.SearchRoot', or remove GenerateSearch = true from 'OrderRules'",
+            MessageOf(Run(source), "FSPEC007"));
+    }
+
+    [Fact]
+    public void Every_diagnostic_links_to_the_documented_fixes()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order
+            {
+                public bool CanShip => false;
+            }
+
+            public sealed class Invoice;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                [Expose]
+                public static Spec<Order> CanShip =>
+                    Spec.For<Order>("shared.id", _ => true);
+
+                public static Spec<Order> Mutable =
+                    Spec.For<Order>("order.mutable", _ => true);
+            }
+
+            [SpecificationSet<Invoice>]
+            public static partial class InvoiceRules
+            {
+                public static Spec<Invoice> Settled =>
+                    Spec.For<Invoice>("shared.id", _ => true);
+            }
+            """;
+
+        var reported = Run(source).Diagnostics
+            .Where(item => item.Id.StartsWith(DiagnosticIdPrefix, StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(
+            ["FSPEC002", "FSPEC004", SpecificationSetGenerator.ReusedRuleIdDiagnosticId],
+            reported.Select(item => item.Id).Distinct().Order());
+        Assert.All(reported, diagnostic => Assert.Equal(
+            SpecificationSetGenerator.DiagnosticHelpLink,
+            diagnostic.Descriptor.HelpLinkUri));
+    }
+
+    private const string DiagnosticIdPrefix = "FSPEC";
+
+    private static string MessageOf(GeneratorDriverRunResult result, string id) =>
+        Assert.Single(result.Diagnostics, item => item.Id == id).GetMessage();
 
     private static bool IsReusedRuleId(Diagnostic diagnostic) =>
         diagnostic.Id == SpecificationSetGenerator.ReusedRuleIdDiagnosticId;

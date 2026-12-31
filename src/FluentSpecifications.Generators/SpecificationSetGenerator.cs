@@ -16,6 +16,12 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
     /// <summary>The ID of the diagnostic that reports a rule ID declared by more than one catalog.</summary>
     public const string ReusedRuleIdDiagnosticId = "FSPEC008";
 
+    /// <summary>The page that explains every generator diagnostic and how to fix it.</summary>
+    public const string DiagnosticHelpLink =
+        "https://fluent-specifications.danmarshall.dev/docs/reference/#generator-diagnostics";
+
+    private const string GenerateSearchSetting = "GenerateSearch = true";
+
     private const string SpecificationSetAttribute =
         "FluentSpecifications.SpecificationSetAttribute`1";
 
@@ -41,29 +47,29 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
     private static readonly DiagnosticDescriptor InvalidCatalog = new(
         id: "FSPEC001",
         title: "Invalid specification catalog",
-        messageFormat: "Specification catalog '{0}' must be a top-level, non-generic, static partial class",
+        messageFormat: "Specification catalog '{0}' must be a top-level, non-generic, static partial class: {1}",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor ExposedMemberConflict = new(
         id: "FSPEC002",
         title: "Exposed specification conflicts with an instance member",
-        messageFormat: "Cannot expose rule '{0}' on '{1}' because that type already declares a member with the same name",
+        messageFormat: "Cannot expose rule '{0}' on '{1}' because '{1}' already declares an instance member named '{0}'; rename the rule or the member, or remove [Expose] from '{2}.{0}'",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor UnsupportedLanguageVersion = new(
         id: "FSPEC003",
         title: "C# 14 is required",
-        messageFormat: "Specification catalog '{0}' requires C# 14 or later for generated extension properties",
+        messageFormat: "Specification catalog '{0}' requires C# 14 or later for generated extension properties, but this project compiles as C# {1}; set <LangVersion> to 14 or later in the project file",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor UnsupportedRuleDeclaration = new(
         id: "FSPEC004",
@@ -72,43 +78,43 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor MultipleSearchCatalogs = new(
         id: "FSPEC005",
         title: "Multiple inferred search catalogs",
-        messageFormat: "Candidate type '{0}' has multiple specification catalogs generating Order.Search; set GenerateSearch = false on all but one catalog",
+        messageFormat: "'{0}' has more than one catalog with " + GenerateSearchSetting + " ({1}); keep it on the one catalog that owns '{0}.Search' and remove it from the others",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor SearchEntryPointConflict = new(
         id: "FSPEC006",
         title: "Generated search entry point conflicts with an entity member",
-        messageFormat: "Cannot generate '{0}.{1}' because the candidate type already declares a member named '{1}'",
+        messageFormat: "Cannot generate '{0}.{1}' because '{0}' already declares a member named '{1}'; rename that member, or remove " + GenerateSearchSetting + " from '{2}'",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor SearchSupportMemberConflict = new(
         id: "FSPEC007",
         title: "Generated search support conflicts with a catalog member",
-        messageFormat: "Cannot generate search language for specification catalog '{0}' because it already declares a member named '{1}', which is reserved for generated search support",
+        messageFormat: "Cannot generate search language for specification catalog '{0}' because it declares a member named '{1}', a name reserved for generated search support; rename '{0}.{1}', or remove " + GenerateSearchSetting + " from '{0}'",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     private static readonly DiagnosticDescriptor ReusedRuleId = new(
         id: ReusedRuleIdDiagnosticId,
         title: "Rule ID is declared by more than one catalog",
-        messageFormat: "Rule ID '{0}' of '{1}' is also declared by {2}; give each rule its own ID",
+        messageFormat: "Rule ID '{0}' of '{1}' is also declared by {2}; change the ID of one of them so that each rule has its own",
         category: "FluentSpecifications.Usage",
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/DanMarshall909/fluent-specifications");
+        helpLinkUri: DiagnosticHelpLink);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -130,20 +136,27 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 .Where(static catalog => catalog.GenerateSearch)
                 .GroupBy(static catalog => catalog.CandidateType, StringComparer.Ordinal)
                 .Where(static group => group.Count() > 1)
-                .Select(static group => group.Key)
-                .ToImmutableHashSet(StringComparer.Ordinal);
+                .ToImmutableDictionary(
+                    static group => group.Key,
+                    static group => string.Join(
+                        ", ",
+                        group
+                            .Select(static catalog => $"'{catalog.Name}'")
+                            .OrderBy(static name => name, StringComparer.Ordinal)),
+                    StringComparer.Ordinal);
 
             ReportReusedRuleIds(sourceContext, input.Left);
 
             foreach (var catalog in input.Left)
             {
-                var duplicate = duplicateCandidates.Contains(catalog.CandidateType);
+                var duplicate = duplicateCandidates.TryGetValue(catalog.CandidateType, out var competing);
                 if (duplicate && catalog.GenerateSearch)
                 {
                     sourceContext.ReportDiagnostic(Diagnostic.Create(
                         MultipleSearchCatalogs,
                         catalog.Location,
-                        catalog.CandidateType));
+                        catalog.CandidateName,
+                        competing));
                 }
 
                 Emit(
@@ -204,10 +217,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
         var candidate = attribute.TypeArguments[0];
         var generateSearch = context.Attributes[0].NamedArguments.Any(static argument =>
             argument.Key == "GenerateSearch" && argument.Value.Value is true);
-        var isValid = catalog.IsStatic &&
-            !catalog.IsGenericType &&
-            catalog.ContainingType is null &&
-            IsPartial(catalog);
+        var shapeFixes = ShapeFixes(catalog);
         var properties = ImmutableArray.CreateBuilder<RuleProperty>();
         var methods = ImmutableArray.CreateBuilder<RuleMethod>();
         var unsupported = ImmutableArray.CreateBuilder<UnsupportedRule>();
@@ -228,7 +238,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 {
                     unsupported.Add(new UnsupportedRule(
                         property.Name,
-                        "zero-argument rules must be get-only properties",
+                        "a rule property must be get-only; remove its set accessor",
                         property.Locations.FirstOrDefault()));
                     continue;
                 }
@@ -250,7 +260,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 {
                     unsupported.Add(new UnsupportedRule(
                         field.Name,
-                        "rule fields must be readonly",
+                        "a rule field must be readonly; add the 'readonly' modifier, or declare it as a get-only property",
                         field.Locations.FirstOrDefault()));
                     continue;
                 }
@@ -273,7 +283,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 {
                     unsupported.Add(new UnsupportedRule(
                         method.Name,
-                        "generic rule methods are not supported",
+                        "a rule method cannot be generic; remove its type parameters and give each parameter a concrete type",
                         method.Locations.FirstOrDefault()));
                     continue;
                 }
@@ -283,7 +293,12 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 {
                     unsupported.Add(new UnsupportedRule(
                         method.Name,
-                        "rule parameters cannot use ref or out",
+                        "a rule parameter cannot be passed by 'ref' or 'out'; remove that modifier from " +
+                        string.Join(
+                            ", ",
+                            method.Parameters
+                                .Where(static parameter => parameter.RefKind is RefKind.Ref or RefKind.Out)
+                                .Select(static parameter => $"'{parameter.Name}'")),
                         method.Locations.FirstOrDefault()));
                     continue;
                 }
@@ -358,8 +373,38 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             generateSearch,
             searchConflicts,
             searchSupportConflicts,
-            isValid,
+            shapeFixes,
+            candidate.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
             catalog.Locations.FirstOrDefault());
+    }
+
+    // What to change, in the order the declaration is written, for a catalog the
+    // generator cannot extend. Empty when the catalog is a top-level, non-generic,
+    // static partial class.
+    private static ImmutableArray<string> ShapeFixes(INamedTypeSymbol catalog)
+    {
+        var fixes = ImmutableArray.CreateBuilder<string>();
+        if (!catalog.IsStatic)
+        {
+            fixes.Add("add the 'static' modifier");
+        }
+
+        if (!IsPartial(catalog))
+        {
+            fixes.Add("add the 'partial' modifier");
+        }
+
+        if (catalog.IsGenericType)
+        {
+            fixes.Add("remove its type parameters");
+        }
+
+        if (catalog.ContainingType is { } container)
+        {
+            fixes.Add($"move it out of '{container.Name}' into a namespace");
+        }
+
+        return fixes.ToImmutable();
     }
 
     private static bool IsPartial(INamedTypeSymbol catalog) =>
@@ -431,7 +476,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             context.ReportDiagnostic(Diagnostic.Create(
                 InvalidCatalog,
                 catalog.Location,
-                catalog.Name));
+                catalog.Name,
+                string.Join("; ", catalog.ShapeFixes)));
             return;
         }
 
@@ -440,7 +486,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             context.ReportDiagnostic(Diagnostic.Create(
                 UnsupportedLanguageVersion,
                 catalog.Location,
-                catalog.Name));
+                catalog.Name,
+                languageVersion.ToDisplayString()));
             return;
         }
 
@@ -450,7 +497,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                 ExposedMemberConflict,
                 property.Location,
                 property.Name,
-                catalog.CandidateType));
+                catalog.CandidateName,
+                catalog.Name));
         }
 
         foreach (var rule in catalog.UnsupportedRules)
@@ -468,8 +516,9 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             context.ReportDiagnostic(Diagnostic.Create(
                 SearchEntryPointConflict,
                 catalog.Location,
-                catalog.CandidateType,
-                conflict));
+                catalog.CandidateName,
+                conflict,
+                catalog.Name));
         }
 
         foreach (var conflict in catalog.SearchSupportConflicts)
@@ -921,7 +970,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             bool generateSearch,
             ImmutableArray<string> searchConflicts,
             ImmutableArray<string> searchSupportConflicts,
-            bool isValid,
+            ImmutableArray<string> shapeFixes,
+            string candidateName,
             Location? location)
         {
             Name = name;
@@ -938,7 +988,8 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
             GenerateSearch = generateSearch;
             SearchConflicts = searchConflicts;
             SearchSupportConflicts = searchSupportConflicts;
-            IsValid = isValid;
+            ShapeFixes = shapeFixes;
+            CandidateName = candidateName;
             Location = location;
         }
 
@@ -970,7 +1021,12 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
 
         public ImmutableArray<string> SearchSupportConflicts { get; }
 
-        public bool IsValid { get; }
+        public ImmutableArray<string> ShapeFixes { get; }
+
+        public bool IsValid => ShapeFixes.IsEmpty;
+
+        // The candidate type as a person would write it, for messages.
+        public string CandidateName { get; }
 
         public Location? Location { get; }
     }
