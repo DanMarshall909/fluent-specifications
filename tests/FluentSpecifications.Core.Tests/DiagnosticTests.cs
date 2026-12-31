@@ -36,6 +36,37 @@ public sealed class DiagnosticTests
     }
 
     [Fact]
+    public void Matches_reports_every_step_down_to_a_deeply_nested_broken_leaf()
+    {
+        var passing = Rule("passing", "Passing", _ => true);
+        var failing = Rule("failing", "Failing", _ => false);
+        var broken = Rule("broken", "Broken", _ => ExceptionProbe.Throw(new InvalidOperationException("boom")));
+        var rule = passing.And(failing.Or(broken.And(passing).Not.Named("order.wrapped", "Wrapped")));
+
+        var exception = Assert.Throws<SpecificationEvaluationException>(() =>
+            rule.Matches(new Order()));
+
+        Assert.Equal("$.right.right.rule.not.left", exception.NodePath);
+    }
+
+    [Fact]
+    public void Matches_reports_the_occurrence_that_broke_when_a_rule_is_used_twice()
+    {
+        var breaksWhenUnpaid = Rule(
+            "breaks-when-unpaid",
+            "Breaks when unpaid",
+            order => order.Paid || ExceptionProbe.Throw(new InvalidOperationException("boom")));
+        var failing = Rule("failing", "Failing", _ => false);
+        var rule = failing.Or(breaksWhenUnpaid).Or(breaksWhenUnpaid);
+
+        var exception = Assert.Throws<SpecificationEvaluationException>(() =>
+            rule.Matches(new Order()));
+
+        Assert.Equal("$.left.right", exception.NodePath);
+        Assert.Equal("Rule 'order.breaks-when-unpaid' could not be evaluated at '$.left.right'.", exception.Message);
+    }
+
+    [Fact]
     public void Check_returns_a_structured_business_failure()
     {
         var paid = Spec.For<Order>(
