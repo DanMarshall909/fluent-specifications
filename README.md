@@ -56,7 +56,7 @@ The primary search example is fully generated from the entity's rule and field
 catalogs—without a lambda, string field name, operator overload, `DbSet`, or
 `IQueryable`:
 
-```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:search"
+```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:priorityOrders"
 var search = Order.Search
     .Matching.CanShip.And.HighPriority
     .Sorted.By.CreatedAt.Desc
