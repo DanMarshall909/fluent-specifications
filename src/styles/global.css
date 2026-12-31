@@ -16,6 +16,7 @@
   --code-muted: #868a91;
   --code-status: #39cc9b;
   --shadow: rgb(0 0 0 / 0.35);
+  --shadow-soft: 0 1.8rem 4rem var(--shadow);
   --sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --measure: 46rem;
@@ -233,6 +234,7 @@ h3 {
   background: rgb(255 255 255 / 0.04);
   font-family: var(--mono);
   font-size: 0.75rem;
+  box-shadow: var(--shadow-soft);
 }
 
 .package-callout span {
@@ -253,7 +255,7 @@ h3 {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--code);
-  box-shadow: 0 1.8rem 4rem var(--shadow);
+  box-shadow: var(--shadow-soft);
   color: var(--code-ink);
 }
 
@@ -309,6 +311,7 @@ h3 {
   border-spacing: 0;
   background: var(--paper-raised);
   overflow: hidden;
+  box-shadow: var(--shadow-soft);
 }
 
 .comparison-table th,
@@ -393,6 +396,7 @@ h3 {
   border-radius: var(--radius);
   background: var(--line);
   overflow: hidden;
+  box-shadow: var(--shadow-soft);
 }
 
 .principle-grid article {
@@ -564,7 +568,7 @@ h3 {
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 0.65rem;
-  box-shadow: 0 0.8rem 2rem var(--shadow);
+  box-shadow: var(--shadow-soft);
 }
 
 .parameter-hint::before {
@@ -629,6 +633,7 @@ h3 {
   border-radius: 0.55rem;
   background: var(--paper-raised);
   text-decoration: none;
+  box-shadow: var(--shadow-soft);
 }
 
 .doc-pagination a:hover {
