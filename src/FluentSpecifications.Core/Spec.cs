@@ -200,19 +200,50 @@ internal static class SpecConstants<T>
     public static readonly Spec<T> Never = new(new NeverNode<T>());
 }
 
-internal abstract record SpecNode<T>;
+internal enum NodeKind : byte
+{
+    Always,
+    Never,
+    Leaf,
+    Named,
+    And,
+    Or,
+    Not
+}
 
-internal sealed record AlwaysNode<T> : SpecNode<T>;
+// Evaluation reads the kind and the children from the base type, which is cheaper
+// on the hot path than testing a node against each type in turn.
+internal abstract record SpecNode<T>
+{
+    private protected SpecNode(NodeKind kind, SpecNode<T>? first = null, SpecNode<T>? second = null)
+    {
+        Kind = kind;
+        First = first;
+        Second = second;
+    }
 
-internal sealed record NeverNode<T> : SpecNode<T>;
+    public NodeKind Kind { get; }
 
-internal sealed record NamedNode<T>(RuleDescriptor Metadata, SpecNode<T> Child) : SpecNode<T>;
+    /// <summary>The child that is evaluated first, or null for a node without children.</summary>
+    public SpecNode<T>? First { get; }
+
+    /// <summary>The right side of an And or an Or.</summary>
+    public SpecNode<T>? Second { get; }
+}
+
+internal sealed record AlwaysNode<T>() : SpecNode<T>(NodeKind.Always);
+
+internal sealed record NeverNode<T>() : SpecNode<T>(NodeKind.Never);
+
+internal sealed record NamedNode<T>(RuleDescriptor Metadata, SpecNode<T> Child)
+    : SpecNode<T>(NodeKind.Named, Child);
 
 internal sealed record LeafNode<T> : SpecNode<T>
 {
     private readonly Lazy<Func<T, bool>> _compiled;
 
     public LeafNode(RuleDescriptor metadata, Expression<Func<T, bool>> predicate)
+        : base(NodeKind.Leaf)
     {
         Metadata = metadata;
         Predicate = predicate;
@@ -228,12 +259,16 @@ internal sealed record LeafNode<T> : SpecNode<T>
     public bool Matches(T candidate) => _compiled.Value(candidate);
 }
 
-internal sealed record AndNode<T>(SpecNode<T> Left, SpecNode<T> Right) : SpecNode<T>;
+internal sealed record AndNode<T>(SpecNode<T> Left, SpecNode<T> Right)
+    : SpecNode<T>(NodeKind.And, Left, Right);
 
-internal sealed record OrNode<T>(SpecNode<T> Left, SpecNode<T> Right) : SpecNode<T>;
+internal sealed record OrNode<T>(SpecNode<T> Left, SpecNode<T> Right)
+    : SpecNode<T>(NodeKind.Or, Left, Right);
 
-internal sealed record NotNode<T>(SpecNode<T> Child) : SpecNode<T>;
+internal sealed record NotNode<T>(SpecNode<T> Child) : SpecNode<T>(NodeKind.Not, Child);
 
+// Evaluation walks the rule tree with its own stack of the nodes it is inside, so
+// the depth of a chain is bounded by memory rather than by the thread's call stack.
 internal static class SpecEvaluator
 {
     private const string RootPath = "$";
@@ -243,19 +278,63 @@ internal static class SpecEvaluator
     private const string NamedStep = "rule";
     private const string NegatedStep = "not";
 
-    public static bool Matches<T>(SpecNode<T> node, T candidate)
+    public static bool Matches<T>(SpecNode<T> root, T candidate)
     {
-        try
+        // Matches is the hot path. Ordinary rules fit in these inline frames, and a
+        // deeper chain borrows the thread's spare frames, so evaluating allocates nothing.
+        var inlineFrames = default(InlineFrames<T>);
+        Span<Frame<T>> frames = inlineFrames;
+        Frame<T>[]? borrowed = null;
+        var depth = 0;
+        var node = root;
+
+        while (true)
         {
-            return MatchesNode(node, candidate);
-        }
-        catch (LeafEvaluationFailure failure)
-        {
-            throw new SpecificationEvaluationException(
-                failure.Rule.Id,
-                failure.Rule.Name,
-                failure.NodePath(),
-                failure.InnerException!);
+            while (node.First is { } child)
+            {
+                if (depth == frames.Length)
+                {
+                    frames = borrowed = SpareFrames<T>.Grow(frames, borrowed);
+                }
+
+                frames[depth++] = new Frame<T>(node);
+                node = child;
+            }
+
+            var matched = MatchRule(node, candidate, frames[..depth]);
+            SpecNode<T>? next = null;
+
+            while (depth > 0)
+            {
+                ref var frame = ref frames[depth - 1];
+                var enclosing = frame.Node;
+
+                // The right side of an And decides the result only when the left side
+                // matched, and the right side of an Or only when the left side did not.
+                if (!frame.OnRight &&
+                    enclosing.Second is { } right &&
+                    (enclosing.Kind == NodeKind.And) == matched)
+                {
+                    frame.OnRight = true;
+                    next = right;
+                    break;
+                }
+
+                if (enclosing.Kind == NodeKind.Not)
+                {
+                    matched = !matched;
+                }
+
+                depth--;
+            }
+
+            if (next is null)
+            {
+                SpareFrames<T>.Return(borrowed);
+                return matched;
+            }
+
+            node = next;
         }
     }
 
@@ -265,266 +344,423 @@ internal static class SpecEvaluator
         CheckOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var result = CheckNode(node, candidate, options.Mode, RootPath, explainMatch: false);
-        return new CheckResult(result.Outcome, result.Failures, result.Errors, result.IsComplete);
+        return new Checker<T>(candidate, options.Mode).Check(node);
     }
 
-    // Matches is the hot path, so it does not track where it is in the tree. The
-    // path is only needed when a rule throws, and is rebuilt then by MatchesChild.
-    private static bool MatchesNode<T>(SpecNode<T> node, T candidate) => node switch
+    private static bool MatchRule<T>(SpecNode<T> node, T candidate, ReadOnlySpan<Frame<T>> enclosing)
     {
-        AlwaysNode<T> => true,
-        NeverNode<T> => false,
-        LeafNode<T> leaf => MatchLeaf(leaf, candidate),
-        NamedNode<T> named => MatchesChild(named.Child, candidate, NamedStep),
-        AndNode<T> and =>
-            MatchesChild(and.Left, candidate, LeftStep) &&
-            MatchesChild(and.Right, candidate, RightStep),
-        OrNode<T> or =>
-            MatchesChild(or.Left, candidate, LeftStep) ||
-            MatchesChild(or.Right, candidate, RightStep),
-        NotNode<T> not => !MatchesChild(not.Child, candidate, NegatedStep),
-        _ => throw new UnreachableException($"Unknown specification node: {node.GetType().Name}.")
+        switch (node)
+        {
+            case AlwaysNode<T>:
+                return true;
+            case NeverNode<T>:
+                return false;
+            case LeafNode<T> leaf:
+                try
+                {
+                    return leaf.Matches(candidate);
+                }
+                catch (Exception exception)
+                {
+                    throw new SpecificationEvaluationException(
+                        leaf.Metadata.Id,
+                        leaf.Metadata.Name,
+                        NodePath(enclosing),
+                        exception);
+                }
+
+            default:
+                throw new UnreachableException($"Unknown specification node: {node.GetType().Name}.");
+        }
+    }
+
+    // The path is only needed when there is something to report, so it is built
+    // from the enclosing nodes then rather than carried through the evaluation.
+    private static string NodePath<T>(ReadOnlySpan<Frame<T>> enclosing)
+    {
+        var path = new StringBuilder(RootPath, RootPath.Length + (enclosing.Length * (RightStep.Length + 1)));
+        foreach (var frame in enclosing)
+        {
+            path.Append(PathSeparator).Append(Step(frame.Node, frame.OnRight));
+        }
+
+        return path.ToString();
+    }
+
+    private static string Step<T>(SpecNode<T> node, bool onRight) => node.Kind switch
+    {
+        NodeKind.Named => NamedStep,
+        NodeKind.Not => NegatedStep,
+        _ => onRight ? RightStep : LeftStep
     };
 
-    // The filter never handles the failure. It runs while the failure passes this
-    // frame, innermost first, which records the step without unwinding the stack.
-    private static bool MatchesChild<T>(SpecNode<T> child, T candidate, string step)
+    /// <summary>A node the evaluation is inside, and which of its sides it is on.</summary>
+    private struct Frame<T>(SpecNode<T> node)
     {
-        try
-        {
-            return MatchesNode(child, candidate);
-        }
-        catch (LeafEvaluationFailure failure) when (failure.PassesThrough(step))
-        {
-            throw;
-        }
+        public readonly SpecNode<T> Node = node;
+
+        public bool OnRight;
     }
 
-    private static bool MatchLeaf<T>(LeafNode<T> leaf, T candidate)
+    [InlineArray(Capacity)]
+    private struct InlineFrames<T>
     {
-        try
-        {
-            return leaf.Matches(candidate);
-        }
-        catch (Exception exception)
-        {
-            throw new LeafEvaluationFailure(leaf.Metadata, exception);
-        }
+        public const int Capacity = 16;
+
+        private Frame<T> _first;
     }
 
     /// <summary>
-    /// Carries a broken rule up to the root of the evaluation, collecting the steps
-    /// that lead to it on the way.
+    /// Frames for a chain too deep for the inline ones. Each thread keeps one spare
+    /// array, which an evaluation takes while it runs, so a rule that evaluates
+    /// another rule on the same thread gets an array of its own.
     /// </summary>
-    private sealed class LeafEvaluationFailure(RuleDescriptor rule, Exception cause)
-        : Exception(null, cause)
+    private static class SpareFrames<T>
     {
-        private readonly List<string> _stepsFromLeaf = [];
+        // A very deep chain is rare, so its frames are not worth holding on to.
+        private const int LargestKept = 4096;
 
-        public RuleDescriptor Rule { get; } = rule;
+        [ThreadStatic]
+        private static Frame<T>[]? t_spare;
 
-        public bool PassesThrough(string step)
+        public static Frame<T>[] Grow(ReadOnlySpan<Frame<T>> frames, Frame<T>[]? borrowed)
         {
-            _stepsFromLeaf.Add(step);
-            return false;
+            var needed = frames.Length * 2;
+            var grown = borrowed is null ? t_spare : null;
+            t_spare = null;
+
+            if (grown is null || grown.Length < needed)
+            {
+                grown = new Frame<T>[needed];
+            }
+
+            frames.CopyTo(grown);
+            return grown;
         }
 
-        public string NodePath()
+        public static void Return(Frame<T>[]? borrowed)
         {
-            var path = new StringBuilder(RootPath);
-            for (var index = _stepsFromLeaf.Count - 1; index >= 0; index--)
+            if (borrowed is null || borrowed.Length > LargestKept)
             {
-                path.Append(PathSeparator).Append(_stepsFromLeaf[index]);
+                return;
+            }
+
+            // Cleared so that the spare frames do not keep a rule alive.
+            Array.Clear(borrowed);
+            t_spare = borrowed;
+        }
+    }
+
+    /// <summary>A node a diagnostic check is inside, and what it has found so far.</summary>
+    private struct CheckFrame<T>(SpecNode<T> node, int start)
+    {
+        public readonly SpecNode<T> Node = node;
+
+        /// <summary>Where this node's findings start.</summary>
+        public readonly int Start = start;
+
+        public bool OnRight;
+
+        /// <summary>Where the right side's findings start.</summary>
+        public int RightStart;
+
+        /// <summary>How the left side turned out.</summary>
+        public CheckOutcome LeftOutcome;
+    }
+
+    /// <summary>
+    /// One diagnostic check. Every node leaves its findings at the end of one shared
+    /// list: its failures when it failed, and the rules that matched when it passed
+    /// beneath a negation. A node's findings are therefore the ones added since it was
+    /// entered, and combining two sides never copies what they found.
+    /// </summary>
+    private sealed class Checker<T>(T candidate, DiagnosticMode mode)
+    {
+        private const int InitialDepth = 16;
+
+        private readonly List<RuleFailure> _findings = [];
+        private readonly List<EvaluationError> _errors = [];
+        private CheckFrame<T>[] _frames = new CheckFrame<T>[InitialDepth];
+        private int _depth;
+        private int _enclosingNegations;
+        private bool _isComplete = true;
+
+        // Beneath a negation the rules that matched are the reason for a failure,
+        // and so have to be collected as well.
+        private bool ExplainsMatches => _enclosingNegations > 0;
+
+        public CheckResult Check(SpecNode<T> root)
+        {
+            var node = root;
+
+            while (true)
+            {
+                while (node.First is { } child)
+                {
+                    Enter(node);
+                    node = child;
+                }
+
+                var outcome = CheckRule(node);
+                SpecNode<T>? next = null;
+
+                while (_depth > 0 && next is null)
+                {
+                    next = RightSideToCheck(ref _frames[_depth - 1], outcome);
+                    if (next is null)
+                    {
+                        outcome = Leave(outcome);
+                    }
+                }
+
+                if (next is null)
+                {
+                    return new CheckResult(
+                        outcome,
+                        outcome == CheckOutcome.Failed ? _findings : [],
+                        _errors,
+                        _isComplete);
+                }
+
+                node = next;
+            }
+        }
+
+        private void Enter(SpecNode<T> node)
+        {
+            if (_depth == _frames.Length)
+            {
+                Array.Resize(ref _frames, _frames.Length * 2);
+            }
+
+            _frames[_depth++] = new CheckFrame<T>(node, _findings.Count);
+
+            if (node.Kind == NodeKind.Not)
+            {
+                _enclosingNegations++;
+            }
+        }
+
+        private SpecNode<T>? RightSideToCheck(ref CheckFrame<T> frame, CheckOutcome leftOutcome)
+        {
+            if (frame.OnRight || frame.Node.Second is not { } right)
+            {
+                return null;
+            }
+
+            // A failed left side decides an And, and a passed one decides an Or.
+            var decisive = frame.Node.Kind == NodeKind.And ? CheckOutcome.Failed : CheckOutcome.Passed;
+
+            if (mode == DiagnosticMode.ShortCircuit && leftOutcome == decisive)
+            {
+                _isComplete = false;
+                return null;
+            }
+
+            frame.OnRight = true;
+            frame.LeftOutcome = leftOutcome;
+            frame.RightStart = _findings.Count;
+            return right;
+        }
+
+        private CheckOutcome CheckRule(SpecNode<T> node)
+        {
+            switch (node)
+            {
+                case AlwaysNode<T>:
+                    return Passed(AlwaysDescriptor);
+                case NeverNode<T>:
+                    _findings.Add(Failure(NeverDescriptor, NodePath()));
+                    return CheckOutcome.Failed;
+                case LeafNode<T> leaf:
+                    try
+                    {
+                        if (leaf.Matches(candidate))
+                        {
+                            return Passed(leaf.Metadata);
+                        }
+
+                        _findings.Add(Failure(leaf.Metadata, NodePath()));
+                        return CheckOutcome.Failed;
+                    }
+                    catch (Exception exception)
+                    {
+                        _errors.Add(new EvaluationError(
+                            leaf.Metadata.Id,
+                            leaf.Metadata.Name,
+                            NodePath(),
+                            exception));
+                        return CheckOutcome.Error;
+                    }
+
+                default:
+                    throw new UnreachableException($"Unknown specification node: {node.GetType().Name}.");
+            }
+        }
+
+        private CheckOutcome Passed(RuleDescriptor rule)
+        {
+            if (ExplainsMatches)
+            {
+                _findings.Add(Matched(rule, NodePath()));
+            }
+
+            return CheckOutcome.Passed;
+        }
+
+        // Leaves the innermost node, turning what its children found into what it found.
+        // The node is left first so that the path names the node rather than its child.
+        private CheckOutcome Leave(CheckOutcome outcome)
+        {
+            var frame = _frames[--_depth];
+            _frames[_depth] = default;
+
+            switch (frame.Node)
+            {
+                case NamedNode<T> named:
+                    return LeaveNamed(named, frame.Start, outcome);
+                case NotNode<T>:
+                    _enclosingNegations--;
+                    return LeaveNot(frame.Start, outcome);
+                case AndNode<T> when frame.OnRight:
+                    return Combine(frame, outcome, decisive: CheckOutcome.Failed, otherwise: CheckOutcome.Passed);
+                case OrNode<T> when frame.OnRight:
+                    return LeaveOr(frame, outcome);
+                default:
+                    // An And or Or that stopped after its left side reports that side alone.
+                    return outcome;
+            }
+        }
+
+        private CheckOutcome LeaveNamed(NamedNode<T> named, int start, CheckOutcome outcome)
+        {
+            if (outcome == CheckOutcome.Failed)
+            {
+                _findings.Add(Failure(named.Metadata, NodePath(), TakeFindingsFrom(start)));
+            }
+            else if (outcome == CheckOutcome.Passed && ExplainsMatches)
+            {
+                _findings.Add(Matched(named.Metadata, NodePath(), TakeFindingsFrom(start)));
+            }
+
+            return outcome;
+        }
+
+        private CheckOutcome LeaveNot(int start, CheckOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case CheckOutcome.Passed:
+                    _findings.Add(new RuleFailure(
+                        RuleFailureKind.Negation,
+                        Spec.NegationRuleId,
+                        "Not",
+                        "Expected the rule not to match.",
+                        null,
+                        null,
+                        NodePath(),
+                        EmptyDiagnosticContext.Value,
+                        TakeFindingsFrom(start)));
+                    return CheckOutcome.Failed;
+                case CheckOutcome.Failed:
+                    // What made the rule fail is why its negation matched, which only
+                    // an enclosing negation asks about.
+                    if (!ExplainsMatches)
+                    {
+                        DiscardFindings(start, _findings.Count);
+                    }
+
+                    return CheckOutcome.Passed;
+                default:
+                    return outcome;
+            }
+        }
+
+        private CheckOutcome LeaveOr(CheckFrame<T> frame, CheckOutcome rightOutcome)
+        {
+            var outcome = Combine(frame, rightOutcome, decisive: CheckOutcome.Passed, otherwise: CheckOutcome.Failed);
+
+            // Or is associative, so a chain of Ors is one group of alternatives rather than a
+            // group per operator. An Or inside an Or therefore leaves its alternatives for the
+            // outer one to group. This also keeps long chains within serializer depth limits.
+            var groupedByParent = _depth > 0 && _frames[_depth - 1].Node.Kind == NodeKind.Or;
+
+            if (outcome == CheckOutcome.Failed && !groupedByParent)
+            {
+                _findings.Add(new RuleFailure(
+                    RuleFailureKind.Alternatives,
+                    Spec.AlternativesRuleId,
+                    "Any alternative",
+                    "None of the alternatives matched.",
+                    null,
+                    null,
+                    NodePath(),
+                    EmptyDiagnosticContext.Value,
+                    TakeFindingsFrom(frame.Start)));
+            }
+
+            return outcome;
+        }
+
+        // Combines the two sides of an And or an Or. One side with the decisive outcome
+        // decides the node, and then only the findings of such sides are kept: the failures
+        // of the failed sides of an And, or the matches of the alternatives that passed.
+        private CheckOutcome Combine(
+            CheckFrame<T> frame,
+            CheckOutcome rightOutcome,
+            CheckOutcome decisive,
+            CheckOutcome otherwise)
+        {
+            var leftOutcome = frame.LeftOutcome;
+
+            if (leftOutcome == decisive || rightOutcome == decisive)
+            {
+                if (rightOutcome != decisive)
+                {
+                    DiscardFindings(frame.RightStart, _findings.Count);
+                }
+
+                if (leftOutcome != decisive)
+                {
+                    DiscardFindings(frame.Start, frame.RightStart);
+                }
+
+                return decisive;
+            }
+
+            if (leftOutcome == CheckOutcome.Error || rightOutcome == CheckOutcome.Error)
+            {
+                DiscardFindings(frame.Start, _findings.Count);
+                return CheckOutcome.Error;
+            }
+
+            return otherwise;
+        }
+
+        private IReadOnlyList<RuleFailure> TakeFindingsFrom(int start)
+        {
+            if (start == _findings.Count)
+            {
+                return [];
+            }
+
+            var taken = _findings.GetRange(start, _findings.Count - start).AsReadOnly();
+            DiscardFindings(start, _findings.Count);
+            return taken;
+        }
+
+        private void DiscardFindings(int start, int end) => _findings.RemoveRange(start, end - start);
+
+        private string NodePath()
+        {
+            var path = new StringBuilder(RootPath, RootPath.Length + (_depth * (RightStep.Length + 1)));
+            foreach (var frame in _frames.AsSpan(0, _depth))
+            {
+                path.Append(PathSeparator).Append(Step(frame.Node, frame.OnRight));
             }
 
             return path.ToString();
         }
-    }
-
-    // explainMatch is set underneath a negation, where the rules that matched are
-    // the reason for a failure and so have to be collected as well.
-    private static NodeCheck CheckNode<T>(
-        SpecNode<T> node,
-        T candidate,
-        DiagnosticMode mode,
-        string nodePath,
-        bool explainMatch) => node switch
-        {
-            AlwaysNode<T> => explainMatch
-                ? NodeCheck.PassedBecause(Matched(AlwaysDescriptor, nodePath))
-                : NodeCheck.Passed,
-            NeverNode<T> => NodeCheck.Failed(Failure(RuleFailureKind.Rule, NeverDescriptor, nodePath)),
-            LeafNode<T> leaf => CheckLeaf(leaf, candidate, nodePath, explainMatch),
-            NamedNode<T> named => CheckNamed(named, candidate, mode, nodePath, explainMatch),
-            AndNode<T> and => CheckAnd(and, candidate, mode, nodePath, explainMatch),
-            OrNode<T> or => CheckOr(or, candidate, mode, nodePath, explainMatch),
-            NotNode<T> not => CheckNot(not, candidate, mode, nodePath),
-            _ => throw new UnreachableException($"Unknown specification node: {node.GetType().Name}.")
-        };
-
-    private static NodeCheck CheckLeaf<T>(
-        LeafNode<T> leaf,
-        T candidate,
-        string nodePath,
-        bool explainMatch)
-    {
-        try
-        {
-            if (!leaf.Matches(candidate))
-            {
-                return NodeCheck.Failed(Failure(RuleFailureKind.Rule, leaf.Metadata, nodePath));
-            }
-
-            return explainMatch
-                ? NodeCheck.PassedBecause(Matched(leaf.Metadata, nodePath))
-                : NodeCheck.Passed;
-        }
-        catch (Exception exception)
-        {
-            return NodeCheck.Error(new EvaluationError(
-                leaf.Metadata.Id,
-                leaf.Metadata.Name,
-                nodePath,
-                exception));
-        }
-    }
-
-    private static NodeCheck CheckNamed<T>(
-        NamedNode<T> named,
-        T candidate,
-        DiagnosticMode mode,
-        string nodePath,
-        bool explainMatch)
-    {
-        var child = CheckNode(named.Child, candidate, mode, $"{nodePath}{PathSeparator}{NamedStep}", explainMatch);
-        return child.Outcome switch
-        {
-            CheckOutcome.Failed => new NodeCheck(
-                CheckOutcome.Failed,
-                [Failure(RuleFailureKind.Rule, named.Metadata, nodePath, child.Failures)],
-                child.Errors,
-                child.IsComplete,
-                []),
-            CheckOutcome.Passed when explainMatch => child with
-            {
-                Matches = [Matched(named.Metadata, nodePath, child.Matches)]
-            },
-            _ => child
-        };
-    }
-
-    private static NodeCheck CheckAnd<T>(
-        AndNode<T> and,
-        T candidate,
-        DiagnosticMode mode,
-        string nodePath,
-        bool explainMatch)
-    {
-        var left = CheckNode(and.Left, candidate, mode, $"{nodePath}{PathSeparator}{LeftStep}", explainMatch);
-        if (mode == DiagnosticMode.ShortCircuit && left.Outcome == CheckOutcome.Failed)
-        {
-            return left with { IsComplete = false };
-        }
-
-        var right = CheckNode(and.Right, candidate, mode, $"{nodePath}{PathSeparator}{RightStep}", explainMatch);
-        var outcome = left.Outcome == CheckOutcome.Failed || right.Outcome == CheckOutcome.Failed
-            ? CheckOutcome.Failed
-            : left.Outcome == CheckOutcome.Error || right.Outcome == CheckOutcome.Error
-                ? CheckOutcome.Error
-                : CheckOutcome.Passed;
-
-        var failures = outcome == CheckOutcome.Failed
-            ? FailuresForFailedChildren(left, right)
-            : [];
-
-        return new NodeCheck(
-            outcome,
-            failures,
-            [.. left.Errors, .. right.Errors],
-            left.IsComplete && right.IsComplete,
-            outcome == CheckOutcome.Passed ? [.. left.Matches, .. right.Matches] : []);
-    }
-
-    private static NodeCheck CheckOr<T>(
-        OrNode<T> or,
-        T candidate,
-        DiagnosticMode mode,
-        string nodePath,
-        bool explainMatch)
-    {
-        var left = CheckNode(or.Left, candidate, mode, $"{nodePath}{PathSeparator}{LeftStep}", explainMatch);
-        if (mode == DiagnosticMode.ShortCircuit && left.Outcome == CheckOutcome.Passed)
-        {
-            return left with { IsComplete = false };
-        }
-
-        var right = CheckNode(or.Right, candidate, mode, $"{nodePath}{PathSeparator}{RightStep}", explainMatch);
-        var outcome = left.Outcome == CheckOutcome.Passed || right.Outcome == CheckOutcome.Passed
-            ? CheckOutcome.Passed
-            : left.Outcome == CheckOutcome.Error || right.Outcome == CheckOutcome.Error
-                ? CheckOutcome.Error
-                : CheckOutcome.Failed;
-
-        IReadOnlyList<RuleFailure> failures = outcome == CheckOutcome.Failed
-            ? [new RuleFailure(
-                RuleFailureKind.Alternatives,
-                Spec.AlternativesRuleId,
-                "Any alternative",
-                "None of the alternatives matched.",
-                null,
-                null,
-                nodePath,
-                EmptyDiagnosticContext.Value,
-                [.. Alternatives(or.Left, left), .. Alternatives(or.Right, right)])]
-            : [];
-
-        // A failed alternative never contributes matches, so this keeps only the ones that passed.
-        return new NodeCheck(
-            outcome,
-            failures,
-            [.. left.Errors, .. right.Errors],
-            left.IsComplete && right.IsComplete,
-            outcome == CheckOutcome.Passed ? [.. left.Matches, .. right.Matches] : []);
-    }
-
-    // Or is associative, so a chain of Ors is one group of alternatives rather than a
-    // group per operator. This also keeps long chains within serializer depth limits.
-    private static IReadOnlyList<RuleFailure> Alternatives<T>(SpecNode<T> node, NodeCheck check) =>
-        node is OrNode<T> ? check.Failures[0].Causes : check.Failures;
-
-    private static NodeCheck CheckNot<T>(
-        NotNode<T> not,
-        T candidate,
-        DiagnosticMode mode,
-        string nodePath)
-    {
-        var child = CheckNode(not.Child, candidate, mode, $"{nodePath}{PathSeparator}{NegatedStep}", explainMatch: true);
-        return child.Outcome switch
-        {
-            CheckOutcome.Passed => new NodeCheck(
-                CheckOutcome.Failed,
-                [new RuleFailure(
-                    RuleFailureKind.Negation,
-                    Spec.NegationRuleId,
-                    "Not",
-                    "Expected the rule not to match.",
-                    null,
-                    null,
-                    nodePath,
-                    EmptyDiagnosticContext.Value,
-                    child.Matches)],
-                child.Errors,
-                child.IsComplete,
-                []),
-            CheckOutcome.Failed => new NodeCheck(
-                CheckOutcome.Passed,
-                [],
-                child.Errors,
-                child.IsComplete,
-                child.Failures),
-            _ => child
-        };
     }
 
     // The failure code and message describe the rule not matching, so they are not reused here.
@@ -549,11 +785,10 @@ internal static class SpecEvaluator
         new(Spec.NeverRuleId, "Never", "The rule never matches.", null, null);
 
     private static RuleFailure Failure(
-        RuleFailureKind kind,
         RuleDescriptor metadata,
         string nodePath,
         IReadOnlyList<RuleFailure>? causes = null) => new(
-            kind,
+            RuleFailureKind.Rule,
             metadata.Id,
             metadata.Name,
             metadata.Failure ?? $"{metadata.Name} did not match.",
@@ -562,43 +797,6 @@ internal static class SpecEvaluator
             nodePath,
             metadata.Context,
             causes ?? []);
-
-    private static IReadOnlyList<RuleFailure> FailuresForFailedChildren(
-        NodeCheck left,
-        NodeCheck right)
-    {
-        var failures = new List<RuleFailure>();
-        if (left.Outcome == CheckOutcome.Failed)
-        {
-            failures.AddRange(left.Failures);
-        }
-
-        if (right.Outcome == CheckOutcome.Failed)
-        {
-            failures.AddRange(right.Failures);
-        }
-
-        return failures;
-    }
-
-    private sealed record NodeCheck(
-        CheckOutcome Outcome,
-        IReadOnlyList<RuleFailure> Failures,
-        IReadOnlyList<EvaluationError> Errors,
-        bool IsComplete,
-        IReadOnlyList<RuleFailure> Matches)
-    {
-        public static NodeCheck Passed { get; } = new(CheckOutcome.Passed, [], [], true, []);
-
-        public static NodeCheck PassedBecause(RuleFailure match) =>
-            new(CheckOutcome.Passed, [], [], true, [match]);
-
-        public static NodeCheck Failed(RuleFailure failure) =>
-            new(CheckOutcome.Failed, [failure], [], true, []);
-
-        public static NodeCheck Error(EvaluationError error) =>
-            new(CheckOutcome.Error, [], [error], true, []);
-    }
 
     private static class EmptyDiagnosticContext
     {
