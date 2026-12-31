@@ -36,6 +36,25 @@ public static Spec<Order> CustomerReferenceIsNot(string blockedReference) =>
         order => order.CustomerReference != blockedReference);
 ```
 
+## Refer to an ID without repeating it
+
+The ID is written once, in the definition. The generator adds an `Ids` class to
+the catalog with a constant for each rule, so tests, telemetry, and client
+mappings never repeat the string:
+
+```csharp symbol="M:FluentSpecifications.Generator.IntegrationTests.GeneratedRuleIdTests.A_rule_property_has_a_constant_holding_its_id"
+[Fact]
+public void A_rule_property_has_a_constant_holding_its_id()
+{
+    Assert.Equal(OrderRules.Ids.Paid, IdReportedBy(OrderRules.Paid));
+}
+```
+
+A rule gets a constant when its member returns a `Spec.For` or `Named` call
+whose ID is a literal or a constant. A composite without an ID of its own has
+none, and neither do overloads that declare different IDs. A catalog that
+already declares its own `Ids` member is left alone.
+
 Prefer names that describe the positive condition naturally:
 
 | Prefer | Avoid |

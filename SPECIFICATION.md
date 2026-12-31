@@ -289,6 +289,19 @@ prevents rebuilding and recompiling their expression trees on every fluent or
 domain-property access. Parameterized rules are constructed per invocation and
 MUST NOT be globally cached by argument value.
 
+The generator MUST add a nested `Ids` class to the catalog holding one string
+constant per rule, named after the rule's member, so that a rule ID is written
+only in its definition:
+
+```csharp
+OrderRules.Ids.Paid // "order.paid"
+```
+
+A rule has a constant only when its member returns a `Spec.For` or `Named` call
+whose ID is a compile-time constant. Overloads that declare different IDs have
+none. The generator MUST NOT emit `Ids` for a catalog that declares a member of
+that name.
+
 ### 6.1 Domain properties
 
 `[Expose]` on a zero-argument rule MUST generate a Boolean extension property on

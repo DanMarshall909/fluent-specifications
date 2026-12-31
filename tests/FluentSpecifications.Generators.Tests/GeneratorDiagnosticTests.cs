@@ -275,6 +275,70 @@ public sealed class GeneratorDiagnosticTests
     }
 
     [Fact]
+    public void Id_constants_are_generated_only_for_rules_with_a_constant_id_of_their_own()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                private const string PriorityId = "order.priority";
+                private static readonly string ComputedId = "order." + "computed";
+
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>(id: "order.paid", predicate: _ => true);
+
+                public static Spec<Order> Priority =>
+                    Spec.For<Order>(PriorityId, _ => true);
+
+                public static Spec<Order> Computed =>
+                    Spec.For<Order>(ComputedId, _ => true);
+
+                public static Spec<Order> Ready => Paid.And(Priority);
+            }
+            """;
+
+        var generated = Assert.Single(Run(source).GeneratedTrees).GetText().ToString();
+
+        Assert.Contains("public const string Paid = \"order.paid\";", generated, StringComparison.Ordinal);
+        Assert.Contains("public const string Priority = \"order.priority\";", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("public const string Computed", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("public const string Ready", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Id_constants_are_left_to_a_catalog_that_declares_its_own()
+    {
+        const string source = """
+            using FluentSpecifications;
+
+            public sealed class Order;
+
+            [SpecificationSet<Order>]
+            public static partial class OrderRules
+            {
+                public static class Ids
+                {
+                    public const string Paid = "order.paid";
+                }
+
+                public static Spec<Order> Paid =>
+                    Spec.For<Order>(Ids.Paid, _ => true);
+            }
+            """;
+
+        var result = Run(source);
+
+        Assert.DoesNotContain(result.Diagnostics, item => item.Severity == DiagnosticSeverity.Error);
+        Assert.All(
+            result.GeneratedTrees,
+            tree => Assert.DoesNotContain("class Ids", tree.GetText().ToString()));
+    }
+
+    [Fact]
     public void Search_fields_use_the_effective_most_derived_member()
     {
         const string source = """
