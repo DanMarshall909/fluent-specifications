@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace FluentSpecifications;
 
@@ -118,6 +119,24 @@ public static class Spec
             new RuleDescriptor(id, name, failure, code, path, context),
             predicate));
     }
+
+    /// <summary>
+    /// Defines a rule named after the property or method that declares it:
+    /// a rule declared by <c>HasDeliveryAddress</c> is named <c>Has delivery address</c>.
+    /// </summary>
+    /// <remarks>
+    /// The compiler supplies <c>declaringMember</c>. To choose a different name,
+    /// pass it to the overload that takes one.
+    /// </remarks>
+    public static Spec<T> Define<T>(
+        string id,
+        Expression<Func<T, bool>> predicate,
+        string? failure = null,
+        string? code = null,
+        string? path = null,
+        IReadOnlyDictionary<string, object?>? context = null,
+        [CallerMemberName] string declaringMember = "") =>
+        Define(id, RuleName.FromMember(declaringMember), predicate, failure, code, path, context);
 
     public static Spec<T> Always<T>() => SpecConstants<T>.Always;
 

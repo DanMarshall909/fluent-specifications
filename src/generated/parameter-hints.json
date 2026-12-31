@@ -13,6 +13,18 @@
       "name": "name"
     },
     {
+      "offset": 164,
+      "name": "right"
+    },
+    {
+      "offset": 203,
+      "name": "candidate"
+    },
+    {
+      "offset": 272,
+      "name": "value"
+    },
+    {
       "offset": 397,
       "name": "value"
     }
@@ -145,7 +157,16 @@
       "name": "candidate"
     }
   ],
-  "M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause": [],
+  "M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause": [
+    {
+      "offset": 108,
+      "name": "right"
+    },
+    {
+      "offset": 148,
+      "name": "candidate"
+    }
+  ],
   "M:FluentSpecifications.Docs.Tests.SymbolSnippetTests.Extractor_uses_roslyn_documentation_ids_and_disambiguates_overloads": [
     {
       "offset": 562,
@@ -403,6 +424,20 @@
       "name": "ids"
     }
   ],
+  "M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.CustomerReferenceIsNot(System.String)": [
+    {
+      "offset": 109,
+      "name": "id"
+    },
+    {
+      "offset": 152,
+      "name": "name"
+    },
+    {
+      "offset": 197,
+      "name": "predicate"
+    }
+  ],
   "M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.WorthAtLeast(System.Int32)": [
     {
       "offset": 92,
@@ -410,10 +445,6 @@
     },
     {
       "offset": 124,
-      "name": "name"
-    },
-    {
-      "offset": 150,
       "name": "predicate"
     }
   ],
@@ -587,6 +618,10 @@
       "name": "right"
     },
     {
+      "offset": 105,
+      "name": "right"
+    },
+    {
       "offset": 144,
       "name": "id"
     },
@@ -606,10 +641,6 @@
     },
     {
       "offset": 71,
-      "name": "name"
-    },
-    {
-      "offset": 79,
       "name": "predicate"
     }
   ],
@@ -621,22 +652,14 @@
     },
     {
       "offset": 206,
-      "name": "name"
-    },
-    {
-      "offset": 226,
       "name": "predicate"
     },
     {
-      "offset": 351,
+      "offset": 331,
       "name": "id"
     },
     {
-      "offset": 381,
-      "name": "name"
-    },
-    {
-      "offset": 405,
+      "offset": 361,
       "name": "predicate"
     }
   ]

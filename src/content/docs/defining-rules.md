@@ -11,17 +11,30 @@ to show in logs or user-facing explanations.
 
 ## Start with a named leaf
 
-Every leaf requires a stable ID, a display name, and an expression over the
-candidate type:
+Every leaf requires a stable ID and an expression over the candidate type. Its
+display name comes from the property or method that declares it:
 
 ```csharp symbol="P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.Paid"
 public static Spec<Order> Paid =>
-    Spec.Define<Order>("order.paid", "Paid", order => order.Paid);
+    Spec.Define<Order>("order.paid", order => order.Paid);
 ```
 
 The ID is for diagnostics and telemetry; it is not object equality. The name is
-for people and concise rendering. Neither should be derived from expression
-text.
+for people and concise rendering. Neither is derived from expression text.
+
+The inferred name is the member name written as a sentence: `Paid` is named
+`Paid`, `HasDeliveryAddress` is named `Has delivery address`, and
+`IsVIPCustomer` is named `Is VIP customer`. Renaming the member renames the
+rule but never changes its ID. When the name should say something else, pass it
+after the ID:
+
+```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.CustomerReferenceIsNot(System.String)"
+public static Spec<Order> CustomerReferenceIsNot(string blockedReference) =>
+    Spec.Define<Order>(
+        "order.customer-reference-is-not",
+        "Customer reference is not blocked",
+        order => order.CustomerReference != blockedReference);
+```
 
 Prefer names that describe the positive condition naturally:
 
@@ -44,7 +57,6 @@ expression rather than reading mutable ambient state:
 public static Spec<Order> WorthAtLeast(int minimumCents) =>
     Spec.Define<Order>(
         "order.worth-at-least",
-        "Worth at least",
         order => order.TotalCents >= minimumCents);
 ```
 
