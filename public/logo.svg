@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" role="img" aria-label="Fluent Specifications">
+    <rect width="560" height="560" rx="112" fill="#1E1F22" />
+    <g transform="translate(146 104)">
+        <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="80" y1="0" x2="188" y2="0">
+            <stop stop-color="#6470F3" />
+            <stop offset=".5" stop-color="#B8709A" />
+            <stop offset="1" stop-color="#D97F06" />
+        </linearGradient>
+        <g fill="none" stroke-width="64" stroke-linecap="round">
+            <path stroke="#6470F3" d="M236 32 H200" />
+            <path stroke="#D97F06" d="M236 128 H200" />
+            <g stroke-linecap="butt">
+                <path stroke="#6470F3" d="M201 32 H128 A96 96 0 0 0 32 128 V272" />
+                <path stroke="#D97F06"
+                    d="M187 320 H188 A48 48 0 0 0 188 224 H176 A48 48 0 0 1 176 128 H201" />
+                <path stroke="url(#ink)" d="M32 270 V272 A48 48 0 0 0 80 320 H188" />
+            </g>
+        </g>
+    </g>
+</svg>
