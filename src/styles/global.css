@@ -276,6 +276,14 @@ h3 {
   line-height: 1.8;
 }
 
+/* A long line wraps onto the next one, keeping its indentation, so that code
+   never has to be scrolled sideways to be read. */
+.code-window pre,
+.prose pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .code-muted {
   color: var(--code-muted);
 }
