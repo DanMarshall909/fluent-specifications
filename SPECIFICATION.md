@@ -585,6 +585,10 @@ values in its message by default.
 
 Generated domain properties use this same behaviour.
 
+`Matches` and `Check` MUST NOT be limited by the depth of the call stack: a
+chain of 100,000 rules built with `AllOf` or `AnyOf` MUST evaluate. `Matches`
+SHOULD NOT allocate when no rule throws.
+
 ### 11.2 Diagnostic evaluation
 
 `Check` MUST return a structured `CheckResult` containing:
