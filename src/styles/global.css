@@ -140,9 +140,7 @@ button:focus-visible {
 .hero {
   padding: clamp(4.5rem, 10vw, 8rem) 0 clamp(4rem, 8vw, 7rem);
   border-bottom: 1px solid var(--line);
-  background:
-    radial-gradient(circle at 85% 18%, rgb(53 116 240 / 0.16), transparent 26rem),
-    linear-gradient(180deg, var(--paper-raised), var(--paper));
+  background: var(--paper);
 }
 
 .hero-grid,
