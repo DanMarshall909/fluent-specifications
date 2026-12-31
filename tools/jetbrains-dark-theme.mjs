@@ -8,9 +8,9 @@ const keyword = '#6c95eb';
 const string = '#c9a26d';
 const number = '#ed94c0';
 const comment = '#85c46c';
-const type = '#c191ff';
+export const typeColor = '#c191ff';
 const method = '#39cc9b';
-const member = '#66c3cc';
+export const memberColor = '#66c3cc';
 
 export const jetbrainsDarkTheme = {
   name: 'jetbrains-dark',
@@ -38,7 +38,7 @@ export const jetbrainsDarkTheme = {
     },
     {
       scope: ['entity.name.type', 'entity.name.class', 'entity.name.namespace', 'support.type', 'support.class'],
-      settings: { foreground: type },
+      settings: { foreground: typeColor },
     },
     {
       scope: ['entity.name.function', 'support.function', 'meta.function-call'],
@@ -46,7 +46,7 @@ export const jetbrainsDarkTheme = {
     },
     {
       scope: ['variable.other.property', 'entity.name.variable.property', 'entity.name.variable.field', 'variable.other.object.property', 'support.type.property-name'],
-      settings: { foreground: member },
+      settings: { foreground: memberColor },
     },
     {
       scope: ['variable', 'entity.name.variable', 'punctuation', 'keyword.operator'],

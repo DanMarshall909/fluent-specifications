@@ -338,15 +338,13 @@ h3 {
   color: var(--ink);
 }
 
-.comparison-table code,
-.comparison-lead code,
-.principle-grid code,
-.boundary-copy code {
+.inline-code,
+.prose :not(pre) > code {
   padding: 0.15rem 0.32rem;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
   border-radius: 0.3rem;
-  background: var(--code);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--code) 50%, transparent);
+  color: var(--code-ink);
   font-family: var(--mono);
   font-size: 0.88em;
 }
@@ -560,13 +558,6 @@ h3 {
   font-size: 0.88em;
 }
 
-.prose :not(pre) > code {
-  padding: 0.15rem 0.32rem;
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
-  background: var(--paper-raised);
-  color: var(--ink);
-}
 
 .prose pre {
   padding: 1.2rem 1.3rem;
