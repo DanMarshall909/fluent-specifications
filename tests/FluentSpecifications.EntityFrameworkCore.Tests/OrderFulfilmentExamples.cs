@@ -82,7 +82,7 @@ public sealed class OrderFulfilmentExamples
 
         var error = Assert.Single(exception.Errors);
         Assert.Equal("ef-core-translation-failed", error.Code);
-        Assert.Equal("order.customer-named-ignoring-case", error.RuleId);
+        Assert.Equal(OrderRules.Ids.CustomerNamedIgnoringCase, error.RuleId);
         Assert.Equal("$", error.NodePath);
         Assert.Equal(0, database.CommandCounter.ReaderExecutions);
     }
@@ -104,12 +104,12 @@ public sealed class OrderFulfilmentExamples
             exception.Errors,
             left =>
             {
-                Assert.Equal("order.customer-named-ignoring-case", left.RuleId);
+                Assert.Equal(OrderRules.Ids.CustomerNamedIgnoringCase, left.RuleId);
                 Assert.Equal("$.left", left.NodePath);
             },
             right =>
             {
-                Assert.Equal("order.customer-named-by-domain-method", right.RuleId);
+                Assert.Equal(OrderRules.Ids.CustomerNamedByDomainMethod, right.RuleId);
                 Assert.Equal("$.right", right.NodePath);
             });
         Assert.Equal(0, database.CommandCounter.ReaderExecutions);
@@ -128,7 +128,7 @@ public sealed class OrderFulfilmentExamples
             repository.ListAsync(rule));
 
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("order.customer-named-ignoring-case", error.RuleId);
+        Assert.Equal(OrderRules.Ids.CustomerNamedIgnoringCase, error.RuleId);
         Assert.Equal("$.rule.not", error.NodePath);
     }
 
@@ -435,7 +435,7 @@ public sealed class OrderFulfilmentExamples
             repository.ListAsync(rule));
 
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("order.provider-timestamp-before", error.RuleId);
+        Assert.Equal(OrderRules.Ids.ProviderTimestampBefore, error.RuleId);
         Assert.Equal("$", error.NodePath);
     }
 

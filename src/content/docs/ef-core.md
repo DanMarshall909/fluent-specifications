@@ -94,7 +94,7 @@ public async Task Unsupported_filter_fails_before_any_select_is_executed()
 
     var error = Assert.Single(exception.Errors);
     Assert.Equal("ef-core-translation-failed", error.Code);
-    Assert.Equal("order.customer-named-ignoring-case", error.RuleId);
+    Assert.Equal(OrderRules.Ids.CustomerNamedIgnoringCase, error.RuleId);
     Assert.Equal("$", error.NodePath);
     Assert.Equal(0, database.CommandCounter.ReaderExecutions);
 }
@@ -434,7 +434,7 @@ public async Task Provider_specific_scalar_limit_is_a_structured_translation_err
         repository.ListAsync(rule));
 
     var error = Assert.Single(exception.Errors);
-    Assert.Equal("order.provider-timestamp-before", error.RuleId);
+    Assert.Equal(OrderRules.Ids.ProviderTimestampBefore, error.RuleId);
     Assert.Equal("$", error.NodePath);
 }
 ```
