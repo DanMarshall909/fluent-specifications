@@ -2,7 +2,7 @@
 
 **Specifications for modern C#.**
 
-Fluent Specifications is a C# 15 implementation of the Specification Pattern
+Fluent Specifications is a C# implementation of the Specification Pattern
 designed around terse domain language, structured explanations, and repository
 boundaries that do not leak `IQueryable`.
 
@@ -11,9 +11,9 @@ Read the polished documentation at
 
 ## Install
 
-Version 3.0.1 requires .NET 11 (C# 15), and the EF Core package requires EF
-Core 11. Projects on .NET 10 should use `DanMarshall.FluentSpecifications` 1.1.0,
-the last release for it. Coming from 2.x or 1.x? Read the
+Version 3.1.0 runs on .NET 10 and .NET 11 and needs C# 14 or later. The EF Core
+package uses EF Core 10 on .NET 10 and EF Core 11 on .NET 11. Coming from 2.x or
+1.x? Read the
 [migration guide](https://fluent-specifications.danmarshall.dev/docs/migrating/).
 
 ```shell
@@ -28,13 +28,13 @@ Optional packages add to the starter without becoming its dependencies. Install 
 depend on a provider-neutral repository:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.Repositories --version 3.0.1
+dotnet add package DanMarshall.FluentSpecifications.Repositories --version 3.1.0
 ```
 
 For an EF Core implementation, add the infrastructure package:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 3.0.1
+dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 3.1.0
 ```
 
 The EF package brings the starter package, repository contract, and expression
@@ -227,8 +227,8 @@ the same names. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 `DanMarshall.FluentSpecifications` is the public starter package. Its .NET 10
 releases are 1.0.0 and 1.1.0. The repository, expressions, and EF Core packages
-are first published at 2.0.0. Versions 2.0.0 and later of every package require
-.NET 11.
+are first published at 2.0.0. Versions 2.0.0 to 3.0.1 of every package require
+.NET 11. From 3.1.0 every package has a .NET 10 build and a .NET 11 build.
 Maintainers select the next version explicitly in each packable project, and the pack script rejects a mismatch before producing
 artifacts. CI reads the exact effective `PackageVersion` rather than deriving a
 version from Git history.

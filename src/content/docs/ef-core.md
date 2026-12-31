@@ -14,11 +14,11 @@ not receive deferred queries, provider expressions, or EF configuration.
 The [repository extension guide](/docs/repositories/) defines the
 provider-neutral `IReadRepository<T>` contract and its materialization
 semantics. Add the EF
-infrastructure package when using EF Core 11; it brings the starter, repository,
+infrastructure package when using EF Core 10 or 11; it brings the starter, repository,
 and expression packages transitively:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 3.0.1
+dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 3.1.0
 ```
 
 ### Register the query filter guard

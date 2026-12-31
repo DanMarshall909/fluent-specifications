@@ -24,6 +24,8 @@ function read(relativePath) {
   return readFileSync(join(root, relativePath), 'utf8');
 }
 
+const supportedEfMajors = ['10', '11'];
+
 function packageVersions(packageId) {
   const projectPaths = execFileSync('git', ['ls-files', '*.csproj'], {
     cwd: root,
@@ -129,8 +131,8 @@ test('the documentation offers only versions that are on NuGet.org', () => {
       );
     }
   }
-  assert.match(read('src/content/docs/getting-started.md'), /--version 1\.1\.0/);
-  assert.match(read('src/content/docs/migrating.md'), /stay on 1\.1\.0/);
+  assert.match(read('src/content/docs/getting-started.md'), /\.NET 10 and \.NET 11/);
+  assert.match(read('src/content/docs/migrating.md'), /`net10\.0`\s+build/);
   for (const page of ['migrating.md', 'reference.md', 'repositories.md']) {
     assert.match(read(`src/content/docs/${page}`), /first\s+published\s+at\s+2\.0\.0/, page);
   }
@@ -248,7 +250,7 @@ test('NuGet publication uses the manually selected project version and trusted p
     const project = read(path);
 
     assert.match(project, /<IsPackable>true<\/IsPackable>/);
-    assert.match(project, /<Version>3\.0\.1<\/Version>/);
+    assert.match(project, /<Version>3\.1\.0<\/Version>/);
     assert.match(project, new RegExp(`<PackageId>${packageId.replaceAll('.', '\\.')}</PackageId>`));
   }
   assert.match(workflow, /-getProperty:PackageVersion/);
@@ -286,15 +288,22 @@ test('consolidated dependency updates remain coordinated and grouped', () => {
   const dependabot = read('.github/dependabot.yml');
 
   assert.equal(testSdk.length, 9, 'every test project should use the shared test SDK version');
-  assert.equal(efInMemory.length, 1);
-  assert.equal(efSqlite.length, 1);
-  assert.equal(efRelational.length, 1);
+  const efReferences = [...efInMemory, ...efSqlite, ...efRelational];
+  const efMajors = new Set(efReferences.map(({ version }) => version.split('.')[0]));
+
+  assert.deepEqual([...efMajors].sort(), supportedEfMajors, 'one EF Core major per supported framework');
+  for (const references of [efInMemory, efSqlite, efRelational]) {
+    assert.equal(references.length, supportedEfMajors.length, 'each EF Core package is referenced once per framework');
+  }
   assert.equal(roslyn.length, 3);
   assert.equal(new Set(testSdk.map(({ version }) => version)).size, 1);
-  assert.equal(
-    new Set([...efInMemory, ...efSqlite, ...efRelational].map(({ version }) => version)).size,
-    1,
-  );
+  for (const major of supportedEfMajors) {
+    assert.equal(
+      new Set(efReferences.filter(({ version }) => version.startsWith(`${major}.`)).map(({ version }) => version)).size,
+      1,
+      `every EF Core ${major} package should share one version`,
+    );
+  }
   assert.equal(new Set(roslyn.map(({ version }) => version)).size, 1);
   assert.equal(packageManifest.overrides.esbuild, packageManifest.devDependencies.esbuild);
   assert.equal(

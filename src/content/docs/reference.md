@@ -70,7 +70,7 @@ depends on that contract and supplies one implementation.
 
 ## NuGet packages
 
-The 3.0.1 suite publishes four coordinated packages for .NET 11:
+The 3.1.0 suite publishes four coordinated packages, each with a .NET 10 build and a .NET 11 build:
 
 | Package | Contents | Direct package dependencies |
 | --- | --- | --- |
@@ -80,11 +80,11 @@ The 3.0.1 suite publishes four coordinated packages for .NET 11:
 | `DanMarshall.FluentSpecifications.EntityFrameworkCore` | Relational executor and repository implementation | Starter, repository, expressions, and EF Core Relational |
 
 The starter package began at 1.0.0 and retains **zero third-party package
-dependencies**. Its last release for .NET 10 is 1.1.0. The optional extensions are
-first published at 2.0.0, require .NET 11, and do not become transitive
-dependencies of the starter. Installing the EF package brings the
-repository and expression assemblies plus Microsoft's relational EF Core 11
-runtime. The starter's source generator runs in projects that reference it
+dependencies**. The optional extensions are first published at 2.0.0 and do not
+become transitive dependencies of the starter. Versions 2.0.0 to 3.0.1 of every
+package require .NET 11; .NET 10 is supported again from 3.1.0. Installing the
+EF package brings the repository and expression assemblies plus Microsoft's
+relational EF Core runtime: EF Core 10 on .NET 10 and EF Core 11 on .NET 11. The starter's source generator runs in projects that reference it
 directly or through an extension.
 
 Maintainers select one coordinated SemVer explicitly in every packable project.
@@ -189,7 +189,7 @@ materializing read surface already represented by specifications and searches.
 
 ## Current status
 
-The repository targets C# 15 and .NET 11. The coordinated 3.0.1 suite keeps the
+The repository targets .NET 10 and .NET 11 with C# 14. The coordinated 3.1.0 suite keeps the
 starter dependency-free while making the repository contract, expression
 translator, and EF Core implementation independently installable. The
 checked-in specification and executable tests define its behavioral contract.

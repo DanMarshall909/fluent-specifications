@@ -102,7 +102,7 @@ thread-safe.
 
 ## 3. Language and platform
 
-The library targets .NET 11 and C# 15. The source generator targets
+The library targets .NET 10 and .NET 11 with C# 14. The source generator targets
 netstandard2.0, as Roslyn requires. The generated fluent syntax uses extension
 properties, so the generator MUST diagnose a language version older than C# 14.
 
@@ -116,9 +116,10 @@ var rule = CanShip.And(HighPriority.Or.ManualOverride);
 This form remains useful when the right-hand side is computed dynamically or
 when generated extension properties are unavailable.
 
-Runtime packages target `net11.0`, and the EF Core adapter depends on EF Core
-11. The 1.x releases of the starter package serve .NET 10. The other packages have
-no earlier release.
+Every runtime package MUST contain a `net10.0` build and a `net11.0` build. The
+EF Core adapter MUST depend on the EF Core major released with each framework:
+EF Core 10 on `net10.0` and EF Core 11 on `net11.0`. Releases 2.0.0 to 3.0.1
+contain `net11.0` builds only.
 
 ## 4. Terminology
 

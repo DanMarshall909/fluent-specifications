@@ -13,7 +13,7 @@ what it is and the problem it solves.
 
 ## Install
 
-Version 3.0 requires .NET 11 and C# 15. Install the .NET 11 SDK, open a terminal in the directory containing your
+Version 3.1 runs on .NET 10 and .NET 11 and needs C# 14 or later. Install either SDK, open a terminal in the directory containing your
 project file, and run:
 
 ```shell
@@ -21,8 +21,7 @@ dotnet add package DanMarshall.FluentSpecifications
 ```
 
 That adds the latest stable `DanMarshall.FluentSpecifications` release to the
-project. If the project must stay on .NET 10, add `--version 1.1.0`, the last
-release for it. Read the [migration guide](/docs/migrating/) before moving from
+project. Read the [migration guide](/docs/migrating/) before moving from
 2.x or 1.x. If you edit project files directly, the equivalent is a `PackageReference`
 with that ID and version. Add `using FluentSpecifications;` (or a global
 using), then create a `public static partial` rule catalog marked with
