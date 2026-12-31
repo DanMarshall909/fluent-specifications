@@ -25,7 +25,7 @@ public sealed class CompositionTests
         var priority = Rule("priority", order => order.Priority);
         var suspended = Rule("suspended", order => order.Suspended);
 
-        var rule = paid.And(priority.Or(suspended)).AndNot(suspended);
+        var rule = paid.And(priority.Or(suspended)).And.Not(suspended);
 
         Assert.True(rule.Matches(new Order(Paid: true, Priority: true)));
         Assert.False(rule.Matches(new Order(Paid: true, Suspended: true)));

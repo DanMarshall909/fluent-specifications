@@ -37,7 +37,7 @@ public sealed class OrderFulfilmentExamples
         await using var database = await ExampleDatabase.CreateAsync();
         IReadRepository<Order> repository =
             new EntityFrameworkRepository<Order>(database.Context);
-        var ready = CanShip.And(HighPriority.Or.ManualOverride).AndNot.Suspended;
+        var ready = CanShip.And(HighPriority.Or.ManualOverride).And.Not.Suspended;
 
         var orders = await repository.ListAsync(ready);
 

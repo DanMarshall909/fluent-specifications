@@ -561,7 +561,7 @@ public sealed class TenantIsolationTests
             BypassRuleId,
             "Bypass",
             Bypass("captured query", database.Context));
-        var rule = Spec.Always<Account>().AndNot(bypass.Named("account.wrapper", "Wrapper"));
+        var rule = Spec.Always<Account>().And.Not(bypass.Named("account.wrapper", "Wrapper"));
         var search = Search.Matching(rule)
             .Sorted.By[SearchField.Define<Account, int>("Id", account => account.Id)].Asc
             .Page(1).OfSize(10);

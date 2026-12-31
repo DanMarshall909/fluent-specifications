@@ -27,7 +27,7 @@ public sealed class RenderingTests
         var manual = Rule("manual", "Manual override", order => order.ManualOverride);
         var suspended = Rule("suspended", "Suspended", order => order.Suspended);
 
-        var rule = canShip.And(priority.Or(manual)).AndNot(suspended);
+        var rule = canShip.And(priority.Or(manual)).And.Not(suspended);
 
         Assert.Equal(
             "Can ship AND (High priority OR Manual override) AND NOT Suspended",

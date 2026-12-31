@@ -127,7 +127,7 @@ identify the negated rule, so an application can report which rule was violated:
 [Fact]
 public void Failed_negation_identifies_the_negated_rule_as_its_cause()
 {
-    var rule = Paid.AndNot(Archived);
+    var rule = Paid.And.Not(Archived);
 
     var result = rule.Check(new Order(Paid: true, Archived: true));
 
@@ -163,7 +163,7 @@ needed.
 [Fact]
 public void A_result_with_errors_nested_causes_context_and_negation_round_trips()
 {
-    var rule = Paid.Or(Broken).Named("order.settled", "Settled").AndNot(Archived);
+    var rule = Paid.Or(Broken).Named("order.settled", "Settled").And.Not(Archived);
     var result = rule.Check(new Order(Archived: true));
 
     var json = JsonSerializer.Serialize(result);

@@ -32,7 +32,7 @@ infrastructure translation without changing that meaning.
 | `InMemoryReadRepository<T>` | The contract over objects in memory, without database semantics |
 
 The retained node kinds are `Always`, `Never`, `Leaf`, `Named`, `And`, `Or`, and
-`Not`. `AndNot`, `OrNot`, `AllOf`, and `AnyOf` are construction conveniences
+`Not`. `And.Not`, `Or.Not`, `AllOf`, and `AnyOf` are construction conveniences
 that normalize to those nodes.
 
 ## Generated language
@@ -40,7 +40,7 @@ that normalize to those nodes.
 | Catalog member | Generated connector form |
 | --- | --- |
 | `HighPriority` | `rule.And.HighPriority` |
-| `Suspended` | `rule.AndNot.Suspended` |
+| `Suspended` | `rule.And.Not.Suspended` |
 | `WorthAtLeast(int)` | `rule.And.WorthAtLeast(10_000)` |
 | grouped or dynamic rule | `rule.And(otherRule)` |
 | `[Expose] CanShip` | `order.CanShip` |

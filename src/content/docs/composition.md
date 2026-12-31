@@ -17,7 +17,7 @@ already named by the catalog:
 [Fact]
 public void Zero_argument_rules_compose_without_parentheses()
 {
-    var rule = CanShip.And.HighPriority.AndNot.Suspended;
+    var rule = CanShip.And.HighPriority.And.Not.Suspended;
 
     Assert.True(rule.Matches(new Order(
         Paid: true,
@@ -37,8 +37,8 @@ The connectors use words rather than overloaded `&`, `|`, or `!` operators:
 | --- | --- |
 | `a.And.b` | both rules must pass |
 | `a.Or.b` | either rule may pass |
-| `a.AndNot.b` | `a` passes and `b` does not |
-| `a.OrNot.b` | `a` passes or `b` does not |
+| `a.And.Not.b` | `a` passes and `b` does not |
+| `a.Or.Not.b` | `a` passes or `b` does not |
 | `a.Not` | invert `a` |
 
 ## Parentheses mean something
@@ -103,7 +103,7 @@ hide in precisely this kind of ordinary C# detail.
 
 ## Negation uses words
 
-Use `Suspended.Not` for a standalone negation, or `AndNot` and `OrNot` inside a
+Use `Suspended.Not` for a standalone negation, or `And.Not` and `Or.Not` inside a
 chain. Double negation preserves behavior. A failed unnamed negation uses a
 neutral diagnostic message rather than reusing the positive rule's failure
 text as though it described the opposite condition.

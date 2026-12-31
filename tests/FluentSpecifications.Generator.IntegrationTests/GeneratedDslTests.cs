@@ -9,7 +9,7 @@ public sealed class GeneratedDslTests
     [Fact]
     public void Zero_argument_rules_compose_without_parentheses()
     {
-        var rule = CanShip.And.HighPriority.AndNot.Suspended;
+        var rule = CanShip.And.HighPriority.And.Not.Suspended;
 
         Assert.True(rule.Matches(new Order(
             Paid: true,
@@ -252,6 +252,6 @@ public static partial class OrderRules
     public static Spec<Order> CanShip =>
         Paid
             .And(HasDeliveryAddress)
-            .AndNot(Suspended)
+            .And.Not(Suspended)
             .Named("order.can-ship", "Can ship");
 }
