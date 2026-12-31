@@ -8,7 +8,10 @@ import test from 'node:test';
 
 const root = process.cwd();
 const publisher = join(root, 'eng', 'Publish-PackageSuite.sh');
-const version = '2.0.0';
+const version = '3.0.0';
+const previousVersion = '2.0.0';
+const starterBefore = ['1.0.0', '1.1.0', previousVersion];
+const extensionsBefore = [previousVersion];
 const starter = 'DanMarshall.FluentSpecifications';
 const extensions = [
   `${starter}.Repositories`,
@@ -171,17 +174,23 @@ async function publish({ published = {}, pushes = {}, candidate = version } = {}
 }
 
 const releasedStarter = (archive = nupkg(starter, { commit: 'published' })) => ({
-  versions: ['1.0.0', '1.1.0', version],
+  versions: [...starterBefore, version],
   archive,
 });
 
+// The suite as it stands before this release: every package has the previous version.
+const suiteBefore = () => Object.fromEntries([
+  [starter, { versions: starterBefore }],
+  ...extensions.map(id => [id, { versions: extensionsBefore }]),
+]);
+
 const releasedSuite = () => Object.fromEntries([
   [starter, releasedStarter()],
-  ...extensions.map(id => [id, { versions: [version], archive: nupkg(id) }]),
+  ...extensions.map(id => [id, { versions: [...extensionsBefore, version], archive: nupkg(id) }]),
 ]);
 
 test('publishing a new suite pushes all four packages', async () => {
-  const run = await publish({ published: { [starter]: { versions: ['1.0.0', '1.1.0'] } } });
+  const run = await publish({ published: suiteBefore() });
 
   assert.equal(run.status, 0, run.output);
   assert.deepEqual(run.pushed, suite);
@@ -222,7 +231,7 @@ test('a refused package does not stop the others and is reported with a hint', a
 
 test('a duplicate the index does not list yet counts as already published', async () => {
   const run = await publish({
-    published: { [starter]: { versions: ['1.0.0', '1.1.0'] } },
+    published: suiteBefore(),
     pushes: { [starter]: { exit: 1, output: duplicate } },
   });
 
@@ -234,7 +243,7 @@ test('a duplicate the index does not list yet counts as already published', asyn
 test('a package accepted without its symbol package is reported as a failure', async () => {
   const run = await publish({
     pushes: { [starter]: { exit: 1, output: `Your package was pushed.\n${forbidden}` } },
-    published: { [starter]: { versions: ['1.1.0'] } },
+    published: suiteBefore(),
   });
 
   assert.equal(run.status, 1, run.output);
@@ -243,7 +252,7 @@ test('a package accepted without its symbol package is reported as a failure', a
 
 test('an unexplained push failure reports what the push said', async () => {
   const run = await publish({
-    published: { [starter]: { versions: ['1.1.0'] } },
+    published: suiteBefore(),
     pushes: { [starter]: { exit: 1, output: 'error: the connection was reset' } },
   });
 
@@ -253,7 +262,7 @@ test('an unexplained push failure reports what the push said', async () => {
 });
 
 for (const [name, versions] of [
-  ['lower than what is published', ['2.0.0', '2.1.0']],
+  ['lower than what is published', ['3.0.0', '3.1.0']],
   ['not the next release', ['0.5.0']],
 ]) {
   test(`a version that is ${name} is refused before any push`, async () => {

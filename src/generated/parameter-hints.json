@@ -632,6 +632,16 @@
       "name": "id"
     }
   ],
+  "P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.HasDeliveryAddress": [
+    {
+      "offset": 77,
+      "name": "id"
+    },
+    {
+      "offset": 115,
+      "name": "predicate"
+    }
+  ],
   "P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.Paid": [
     {
       "offset": 54,

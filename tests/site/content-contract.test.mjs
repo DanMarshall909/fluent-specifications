@@ -248,7 +248,7 @@ test('NuGet publication uses the manually selected project version and trusted p
     const project = read(path);
 
     assert.match(project, /<IsPackable>true<\/IsPackable>/);
-    assert.match(project, /<Version>2\.0\.0<\/Version>/);
+    assert.match(project, /<Version>3\.0\.0<\/Version>/);
     assert.match(project, new RegExp(`<PackageId>${packageId.replaceAll('.', '\\.')}</PackageId>`));
   }
   assert.match(workflow, /-getProperty:PackageVersion/);
@@ -337,6 +337,15 @@ test('all package-producing workflows read one version and pack the coordinated 
     assert.doesNotMatch(workflow, /VERSION_PREFIX|BASE_COMMIT_COUNT|git rev-list/);
     assert.doesNotMatch(workflow, /-p:PackageVersion=/);
   }
+});
+
+test('code blocks wrap long lines instead of scrolling sideways', () => {
+  const css = read('src/styles/global.css');
+
+  assert.match(
+    css,
+    /\.code-window pre,\s*\.prose pre\s*{[^}]*white-space:\s*pre-wrap;[^}]*overflow-wrap:\s*anywhere;/s,
+  );
 });
 
 test('the homepage and documentation shell have deliberate responsive fallbacks', () => {
