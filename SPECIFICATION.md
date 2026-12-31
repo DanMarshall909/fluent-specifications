@@ -198,9 +198,15 @@ being silently omitted from the fluent surface.
 
 `Spec.Define` MUST require:
 
-- a stable, non-empty rule ID;
-- a non-empty display name; and
+- a stable, non-empty rule ID; and
 - an `Expression<Func<T, bool>>` predicate.
+
+Every rule MUST have a non-empty display name. When the definition gives none,
+the name MUST be the declaring member's name written as a sentence:
+`HasDeliveryAddress` is named `Has delivery address`, an acronym keeps its
+capitals (`IsVIPCustomer` is named `Is VIP customer`), and a number is its own
+word. A rule ID MUST NOT be inferred, so that renaming a member never changes
+an ID.
 
 It MUST allow optional failure metadata including a safe human message, a
 machine-readable code, a domain path, and non-sensitive context.
@@ -372,6 +378,15 @@ public static class SpecConnectorExtensions
 
 public static class Spec
 {
+    public static Spec<T> Define<T>(
+        string id,
+        Expression<Func<T, bool>> predicate,
+        string? failure = null,
+        string? code = null,
+        string? path = null,
+        IReadOnlyDictionary<string, object?>? context = null,
+        [CallerMemberName] string declaringMember = "");
+
     public static Spec<T> Define<T>(
         string id,
         string name,

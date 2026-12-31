@@ -36,8 +36,8 @@ assemblies.
 
 ## The smallest useful example
 
-Create a static partial catalog for the domain type. A rule has a stable ID, a
-human name, and a typed predicate:
+Create a static partial catalog for the domain type. A rule has a stable ID and a
+typed predicate, and takes its human name from the property that declares it:
 
 ```csharp symbol="T:FluentSpecifications.Examples.OrderFulfilment.QuickStartRules"
 [SpecificationSet<QuickStartOrder>]
@@ -46,13 +46,11 @@ public static partial class QuickStartRules
     public static Spec<QuickStartOrder> Paid =>
         Spec.Define<QuickStartOrder>(
             "order.paid",
-            "Paid",
             order => order.Paid);
 
     public static Spec<QuickStartOrder> Priority =>
         Spec.Define<QuickStartOrder>(
             "order.priority",
-            "Priority",
             order => order.Priority);
 }
 ```

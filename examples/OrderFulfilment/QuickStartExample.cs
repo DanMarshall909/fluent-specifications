@@ -10,13 +10,11 @@ public static partial class QuickStartRules
     public static Spec<QuickStartOrder> Paid =>
         Spec.Define<QuickStartOrder>(
             "order.paid",
-            "Paid",
             order => order.Paid);
 
     public static Spec<QuickStartOrder> Priority =>
         Spec.Define<QuickStartOrder>(
             "order.priority",
-            "Priority",
             order => order.Priority);
 }
 
