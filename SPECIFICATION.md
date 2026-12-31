@@ -309,6 +309,11 @@ generator MUST warn (`FSPEC008`) at each declaration when rules in different
 catalogs of one compilation declare the same constant ID. Overloads of one rule
 in one catalog MAY share an ID.
 
+The message of every generator diagnostic MUST name what is wrong and state the
+change that fixes it: the modifier to add or remove, the member to rename, or
+the setting to change, naming the members, parameters and catalogs involved.
+Every generator diagnostic MUST link to the documentation of these fixes.
+
 ### 6.1 Domain properties
 
 `[Expose]` on a zero-argument rule MUST generate a Boolean extension property on
