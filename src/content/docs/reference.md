@@ -70,7 +70,7 @@ depends on that contract and supplies one implementation.
 
 ## NuGet packages
 
-The 3.0.0 suite publishes four coordinated packages for .NET 11:
+The 3.0.1 suite publishes four coordinated packages for .NET 11:
 
 | Package | Contents | Direct package dependencies |
 | --- | --- | --- |
@@ -189,7 +189,7 @@ materializing read surface already represented by specifications and searches.
 
 ## Current status
 
-The repository targets C# 15 and .NET 11. The coordinated 3.0.0 suite keeps the
+The repository targets C# 15 and .NET 11. The coordinated 3.0.1 suite keeps the
 starter dependency-free while making the repository contract, expression
 translator, and EF Core implementation independently installable. The
 checked-in specification and executable tests define its behavioral contract.
