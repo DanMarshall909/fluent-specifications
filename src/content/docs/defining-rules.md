@@ -101,12 +101,12 @@ public static Spec<Order> CanShip =>
         .And.Not(Suspended)
         .Named(
             "order.can-ship",
-            "Can ship",
-            "The order is not ready to ship.");
+            failure: "The order is not ready to ship.");
 ```
 
-Concise rendering stops at `Can ship`; diagnostics and translators can still
-walk the paid, address, and suspension rules beneath it.
+Like a leaf, it is named after the member that declares it unless a name
+follows the ID. Concise rendering stops at `Can ship`; diagnostics and
+translators can still walk the paid, address, and suspension rules beneath it.
 
 Failure messages should describe the failed condition without exposing
 candidate values. Optional codes and paths are useful for machines; explicit

@@ -23,6 +23,54 @@ public sealed class InferredRuleNameTests
     private static Spec<Order> WorthAtLeast(decimal amount) =>
         Spec.For<Order>("order.worth-at-least", order => amount >= 0 && order.Paid);
 
+    private const string CanShipId = "order.can-ship";
+    private const string CanShipFailure = "The order is not ready to ship.";
+    private const string CanShipCode = "not-shippable";
+    private const string ExplicitName = "Ready for dispatch";
+
+    private static Spec<Order> CanShip =>
+        Paid.And(HasDeliveryAddress).Named(CanShipId, failure: CanShipFailure, code: CanShipCode);
+
+    private static Spec<Order> CanShipToday(decimal amount) =>
+        WorthAtLeast(amount).Named("order.can-ship-today");
+
+    private static Spec<Order> Dispatchable =>
+        Paid.Named("order.dispatchable", ExplicitName);
+
+    [Fact]
+    public void A_composite_named_without_a_name_is_named_after_its_property()
+    {
+        Assert.Equal("Can ship", NameOf(CanShip));
+    }
+
+    [Fact]
+    public void A_parameterized_composite_named_without_a_name_is_named_after_its_method()
+    {
+        Assert.Equal("Can ship today", NameOf(CanShipToday(100m)));
+    }
+
+    [Fact]
+    public void A_composite_named_without_a_name_keeps_its_id_and_failure_metadata()
+    {
+        var failure = Assert.Single(CanShip.Check(new Order()).Failures);
+
+        Assert.Equal(CanShipId, failure.RuleId);
+        Assert.Equal(CanShipFailure, failure.Message);
+        Assert.Equal(CanShipCode, failure.Code);
+    }
+
+    [Fact]
+    public void A_composite_given_a_name_keeps_it()
+    {
+        Assert.Equal(ExplicitName, NameOf(Dispatchable));
+    }
+
+    [Fact]
+    public void A_composite_cannot_be_given_a_blank_name()
+    {
+        Assert.Throws<ArgumentException>(() => Paid.Named("order.blank", " "));
+    }
+
     [Fact]
     public void A_rule_defined_without_a_name_is_named_after_its_property()
     {

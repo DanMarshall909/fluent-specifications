@@ -101,8 +101,7 @@ public static Spec<Order> CanShip =>
         .And.Not(Suspended)
         .Named(
             "order.can-ship",
-            "Can ship",
-            "The order is not ready to ship.");
+            failure: "The order is not ready to ship.");
 ```
 
 The same `Spec<T>` supports short-circuiting in-memory evaluation, complete or
