@@ -120,7 +120,7 @@ const priorityShippingPage = snippets[heroSymbol];
         <article>
           <span class="principle-number">01</span>
           <h3>Domain-first syntax</h3>
-          <p>`CanShip.And.HighPriority` says what the rule means without ceremony or overloaded Boolean operators.</p>
+          <p><code>CanShip.And.HighPriority</code> says what the rule means without ceremony or overloaded Boolean operators.</p>
         </article>
         <article>
           <span class="principle-number">02</span>
@@ -145,7 +145,7 @@ const priorityShippingPage = snippets[heroSymbol];
       <div class="boundary-copy">
         <p>
           A specification stays Boolean. A separate immutable search can add
-          sorting and paging without leaking EF, `DbSet`, or `IQueryable`. The
+          sorting and paging without leaking EF, <code>DbSet</code>, or <code>IQueryable</code>. The
           EF adapter refuses to run a query in which a rule has switched off
           global query filters, and an in-memory repository serves fast tests.
         </p>
