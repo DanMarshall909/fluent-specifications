@@ -93,14 +93,13 @@ internal static class PredicateCompiler
                     node.Type)
                 : node;
 
-        // One constant node can appear in a tree more than once. Every appearance
-        // holds the same value, so any of its positions will do.
+        // The reader holds each constant node once, however often it appears.
         private static Dictionary<ConstantExpression, int> Positions(IReadOnlyList<ConstantExpression> held)
         {
             var positions = new Dictionary<ConstantExpression, int>(ReferenceEqualityComparer.Instance);
             for (var position = 0; position < held.Count; position++)
             {
-                positions[held[position]] = position;
+                positions.Add(held[position], position);
             }
 
             return positions;
@@ -380,9 +379,19 @@ internal static class PredicateCompiler
 
         private void ReadConstant(ConstantExpression constant)
         {
-            if (IsLiteral(constant.Value))
+            if (IsLiteral(constant))
             {
                 Add(constant.Value);
+                return;
+            }
+
+            // One constant node can appear in a tree more than once. Its appearances
+            // share a value, which two separate constants need not, so a tree that
+            // repeats a node has a different shape from one that does not.
+            var held = _held.IndexOf(constant);
+            if (held >= 0)
+            {
+                AddNumber(held);
                 return;
             }
 
@@ -392,13 +401,14 @@ internal static class PredicateCompiler
 
         // A literal is part of the shape only when equal values always behave alike.
         // That rules out floating point, where 0 equals -0, and decimal, where 1.0
-        // equals 1.00; like captured objects, those are held and handed over instead.
-        private static bool IsLiteral(object? value) => value switch
+        // equals 1.00. It also rules out anything a predicate can tell apart by
+        // reference: text, and a number boxed as an object. Like captured objects,
+        // those are held and handed over instead.
+        private static bool IsLiteral(ConstantExpression constant) => constant.Value switch
         {
             null => true,
-            bool or char or string => true,
-            sbyte or byte or short or ushort or int or uint or long or ulong => true,
-            Enum => true,
+            bool or char or Enum => constant.Type.IsValueType,
+            sbyte or byte or short or ushort or int or uint or long or ulong => constant.Type.IsValueType,
             _ => false
         };
     }
