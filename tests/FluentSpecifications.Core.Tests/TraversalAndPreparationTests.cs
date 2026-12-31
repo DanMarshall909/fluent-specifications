@@ -100,7 +100,7 @@ public sealed class TraversalAndPreparationTests
         string id,
         string name,
         Expression<Func<Order, bool>> predicate) =>
-        Spec.Define($"order.{id}", name, predicate);
+        Spec.For($"order.{id}", name, predicate);
 
     private sealed class StructureVisitor : ISpecVisitor<Order, string>
     {

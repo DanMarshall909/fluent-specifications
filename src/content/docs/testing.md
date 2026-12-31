@@ -73,7 +73,7 @@ snapshotting a formatted string:
 [Fact]
 public void Check_returns_a_structured_business_failure()
 {
-    var paid = Spec.Define<Order>(
+    var paid = Spec.For<Order>(
         id: "order.paid",
         name: "Paid",
         predicate: order => order.Paid,
@@ -201,7 +201,7 @@ public async Task Unsupported_sort_fails_before_count_or_page_commands_execute()
 {
     await using var database = await ExampleDatabase.CreateAsync();
     database.CommandCounter.Reset();
-    var unsupported = SearchField.Define<Order, string>(
+    var unsupported = SearchField.For<Order, string>(
         "NormalizedCustomerName",
         order => Normalize(order.CustomerName));
     var request = Search.Matching(Paid)
@@ -232,9 +232,9 @@ public async Task A_non_ef_provider_can_implement_the_contract_for_value_types()
 {
     IReadRepository<int> repository =
         new InMemoryReadRepository<int>([1, 2, 3, 4]);
-    var even = Spec.Define<int>("number.even", "Even", number => number % 2 == 0);
+    var even = Spec.For<int>("number.even", "Even", number => number % 2 == 0);
     var search = Search.Matching(even)
-        .Sorted.By[SearchField.Define<int, int>("Value", number => number)].Desc
+        .Sorted.By[SearchField.For<int, int>("Value", number => number)].Desc
         .Page(1).OfSize(1);
 
     Assert.Equal([2, 4], await repository.ListAsync(even));

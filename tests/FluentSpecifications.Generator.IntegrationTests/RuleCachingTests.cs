@@ -42,7 +42,7 @@ public static class AmbientTenant
 public static partial class AmbientRules
 {
     public static Spec<Ticket> Open =>
-        Spec.Define<Ticket>("ticket.open", "Open", ticket => !ticket.Closed);
+        Spec.For<Ticket>("ticket.open", "Open", ticket => !ticket.Closed);
 
     public static Spec<Ticket> InCurrentTenant
     {
@@ -54,5 +54,5 @@ public static partial class AmbientRules
     }
 
     public static Spec<Ticket> InTenant(int tenant) =>
-        Spec.Define<Ticket>("ticket.in-tenant", "In tenant", ticket => ticket.TenantId == tenant);
+        Spec.For<Ticket>("ticket.in-tenant", "In tenant", ticket => ticket.TenantId == tenant);
 }

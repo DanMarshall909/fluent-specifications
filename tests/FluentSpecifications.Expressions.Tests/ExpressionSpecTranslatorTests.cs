@@ -134,7 +134,7 @@ public sealed class ExpressionSpecTranslatorTests
     }
 
     private static Spec<Order> Rule(string id, Expression<Func<Order, bool>> predicate) =>
-        Spec.Define($"order.{id}", id, predicate);
+        Spec.For($"order.{id}", id, predicate);
 
     private sealed class InvocationFinder : ExpressionVisitor
     {

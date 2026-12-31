@@ -16,7 +16,7 @@ display name comes from the property or method that declares it:
 
 ```csharp symbol="P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.Paid"
 public static Spec<Order> Paid =>
-    Spec.Define<Order>("order.paid", order => order.Paid);
+    Spec.For<Order>("order.paid", order => order.Paid);
 ```
 
 The ID is for diagnostics and telemetry; it is not object equality. The name is
@@ -30,7 +30,7 @@ after the ID:
 
 ```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.CustomerReferenceIsNot(System.String)"
 public static Spec<Order> CustomerReferenceIsNot(string blockedReference) =>
-    Spec.Define<Order>(
+    Spec.For<Order>(
         "order.customer-reference-is-not",
         "Customer reference is not blocked",
         order => order.CustomerReference != blockedReference);
@@ -55,7 +55,7 @@ expression rather than reading mutable ambient state:
 
 ```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.WorthAtLeast(System.Int32)"
 public static Spec<Order> WorthAtLeast(int minimumCents) =>
-    Spec.Define<Order>(
+    Spec.For<Order>(
         "order.worth-at-least",
         order => order.TotalCents >= minimumCents);
 ```
@@ -120,18 +120,18 @@ public void Unsupported_rule_shapes_are_reported_instead_of_silently_disappearin
         public static partial class OrderRules
         {
             public static Spec<Order> Mutable =
-                Spec.Define<Order>("order.mutable", "Mutable", _ => true);
+                Spec.For<Order>("order.mutable", "Mutable", _ => true);
 
             public static Spec<Order> Settable { get; set; } =
-                Spec.Define<Order>("order.settable", "Settable", _ => true);
+                Spec.For<Order>("order.settable", "Settable", _ => true);
 
             public static Spec<Order> Generic<T>(T value) =>
-                Spec.Define<Order>("order.generic", "Generic", _ => value != null);
+                Spec.For<Order>("order.generic", "Generic", _ => value != null);
 
             public static Spec<Order> WithOutput(out int value)
             {
                 value = 1;
-                return Spec.Define<Order>("order.output", "Output", _ => true);
+                return Spec.For<Order>("order.output", "Output", _ => true);
             }
         }
         """;

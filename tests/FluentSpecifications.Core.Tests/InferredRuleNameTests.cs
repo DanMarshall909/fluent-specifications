@@ -9,19 +9,19 @@ public sealed class InferredRuleNameTests
     private const string PaidFailure = "Payment has not been received.";
 
     private static Spec<Order> Paid =>
-        Spec.Define<Order>(PaidId, order => order.Paid, PaidFailure);
+        Spec.For<Order>(PaidId, order => order.Paid, PaidFailure);
 
     private static Spec<Order> HasDeliveryAddress =>
-        Spec.Define<Order>("order.has-delivery-address", order => order.Paid);
+        Spec.For<Order>("order.has-delivery-address", order => order.Paid);
 
     private static Spec<Order> IsVIPCustomer =>
-        Spec.Define<Order>("order.is-vip-customer", order => order.Paid);
+        Spec.For<Order>("order.is-vip-customer", order => order.Paid);
 
     private static Spec<Order> PaidWithin30Days =>
-        Spec.Define<Order>("order.paid-within-30-days", order => order.Paid);
+        Spec.For<Order>("order.paid-within-30-days", order => order.Paid);
 
     private static Spec<Order> WorthAtLeast(decimal amount) =>
-        Spec.Define<Order>("order.worth-at-least", order => amount >= 0 && order.Paid);
+        Spec.For<Order>("order.worth-at-least", order => amount >= 0 && order.Paid);
 
     [Fact]
     public void A_rule_defined_without_a_name_is_named_after_its_property()

@@ -6,13 +6,13 @@ namespace FluentSpecifications.Core.Tests;
 public sealed class SearchTests
 {
     private static readonly Spec<Example> Active =
-        Spec.Define<Example>("example.active", "Active", example => example.Active);
+        Spec.For<Example>("example.active", "Active", example => example.Active);
 
     private static readonly SearchField<Example> Id =
-        SearchField.Define<Example, int>("Id", example => example.Id);
+        SearchField.For<Example, int>("Id", example => example.Id);
 
     private static readonly SearchField<Example> Score =
-        SearchField.Define<Example, decimal>("Score", example => example.Score);
+        SearchField.For<Example, decimal>("Score", example => example.Score);
 
     [Fact]
     public void Search_shaping_is_immutable_and_keeps_rules_separate()
@@ -42,7 +42,7 @@ public sealed class SearchTests
     [Fact]
     public void Matching_rules_continue_with_the_same_boolean_vocabulary()
     {
-        var highScore = Spec.Define<Example>(
+        var highScore = Spec.For<Example>(
             "example.high-score",
             "High score",
             example => example.Score >= 10m);
@@ -118,9 +118,9 @@ public sealed class SearchTests
     public void Search_fields_reject_blank_names_and_null_selectors()
     {
         Assert.Throws<ArgumentException>(() =>
-            SearchField.Define<Example, int>(" ", example => example.Id));
+            SearchField.For<Example, int>(" ", example => example.Id));
         Assert.Throws<ArgumentNullException>(() =>
-            SearchField.Define<Example, int>("Id", null!));
+            SearchField.For<Example, int>("Id", null!));
     }
 
     [Fact]

@@ -205,7 +205,7 @@ public sealed class RelationalSpecTranslator<T> :
         public Spec<T> VisitNever() => Spec.Never<T>();
 
         public Spec<T> VisitLeaf(RuleDescriptor rule, Expression<Func<T, bool>> predicate) =>
-            Spec.Define(rule.Id, rule.Name, replacements[predicate]);
+            Spec.For(rule.Id, rule.Name, replacements[predicate]);
 
         // Names do not reach the query.
         public Spec<T> VisitNamed(RuleDescriptor rule, Spec<T> child) => child.Accept(this);

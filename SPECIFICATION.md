@@ -146,7 +146,7 @@ public static partial class OrderRules
 {
     [Expose]
     public static Spec<Order> Paid =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             id: "order.paid",
             name: "Paid",
             predicate: order => order.PaymentStatus == PaymentStatus.Paid,
@@ -154,7 +154,7 @@ public static partial class OrderRules
 
     [Expose]
     public static Spec<Order> HasDeliveryAddress =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             id: "order.has-delivery-address",
             name: "Has delivery address",
             predicate: order => order.DeliveryAddress != null,
@@ -162,14 +162,14 @@ public static partial class OrderRules
             path: "DeliveryAddress");
 
     public static Spec<Order> Cancelled =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             id: "order.cancelled",
             name: "Cancelled",
             predicate: order => order.Status == OrderStatus.Cancelled,
             failure: "The order is not cancelled.");
 
     public static Spec<Order> WorthAtLeast(decimal amount) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             id: "order.worth-at-least",
             name: "Worth at least",
             predicate: order => order.Total >= amount,
@@ -196,7 +196,7 @@ fields. Mutable fields, settable rule properties, generic rule methods, and
 `ref`/`out` rule parameters MUST produce a compile-time diagnostic rather than
 being silently omitted from the fluent surface.
 
-`Spec.Define` MUST require:
+`Spec.For` MUST require:
 
 - a stable, non-empty rule ID; and
 - an `Expression<Func<T, bool>>` predicate.
@@ -378,7 +378,7 @@ public static class SpecConnectorExtensions
 
 public static class Spec
 {
-    public static Spec<T> Define<T>(
+    public static Spec<T> For<T>(
         string id,
         Expression<Func<T, bool>> predicate,
         string? failure = null,
@@ -387,7 +387,7 @@ public static class Spec
         IReadOnlyDictionary<string, object?>? context = null,
         [CallerMemberName] string declaringMember = "");
 
-    public static Spec<T> Define<T>(
+    public static Spec<T> For<T>(
         string id,
         string name,
         Expression<Func<T, bool>> predicate,
@@ -693,7 +693,7 @@ explicitly nullable candidate type such as `Spec<Order?>`, the predicate
 determines the result:
 
 ```csharp
-var missing = Spec.Define<Order?>(
+var missing = Spec.For<Order?>(
     "order.missing",
     "Missing",
     order => order == null);
@@ -714,7 +714,7 @@ Parameterized rules may capture their arguments:
 
 ```csharp
 public static Spec<Order> CreatedBefore(DateTimeOffset cutoff) =>
-    Spec.Define<Order>(
+    Spec.For<Order>(
         id: "order.created-before",
         name: "Created before",
         predicate: order => order.CreatedAt < cutoff);

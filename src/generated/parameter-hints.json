@@ -63,7 +63,7 @@
   ],
   "M:FluentSpecifications.Core.Tests.DiagnosticTests.Check_returns_a_structured_business_failure": [
     {
-      "offset": 336,
+      "offset": 333,
       "name": "candidate"
     }
   ],
@@ -274,35 +274,35 @@
   ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.OrderFulfilmentExamples.Unsupported_sort_fails_before_count_or_page_commands_execute": [
     {
-      "offset": 260,
+      "offset": 257,
       "name": "name"
     },
     {
-      "offset": 294,
+      "offset": 291,
       "name": "selector"
     },
     {
-      "offset": 313,
+      "offset": 310,
       "name": "value"
     },
     {
-      "offset": 369,
+      "offset": 366,
       "name": "specification"
     },
     {
-      "offset": 394,
+      "offset": 391,
       "name": "field"
     },
     {
-      "offset": 425,
+      "offset": 422,
       "name": "number"
     },
     {
-      "offset": 435,
+      "offset": 432,
       "name": "size"
     },
     {
-      "offset": 626,
+      "offset": 623,
       "name": "search"
     }
   ],
@@ -318,69 +318,69 @@
   ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.A_rule_that_ignores_query_filters_is_refused_before_any_command(System.String)": [
     {
-      "offset": 315,
+      "offset": 312,
       "name": "id"
     },
     {
-      "offset": 329,
+      "offset": 326,
       "name": "name"
     },
     {
-      "offset": 339,
+      "offset": 336,
       "name": "predicate"
     },
     {
-      "offset": 353,
+      "offset": 350,
       "name": "context"
     },
     {
-      "offset": 489,
+      "offset": 486,
       "name": "specification"
     }
   ],
   "M:FluentSpecifications.EntityFrameworkCore.Tests.TenantIsolationTests.The_guard_finds_a_bypass_inside_a_helper_and_names_the_rule": [
     {
-      "offset": 331,
+      "offset": 328,
       "name": "id"
     },
     {
-      "offset": 346,
+      "offset": 343,
       "name": "name"
     },
     {
-      "offset": 353,
+      "offset": 350,
       "name": "predicate"
     },
     {
-      "offset": 410,
+      "offset": 404,
       "name": "id"
     },
     {
-      "offset": 424,
+      "offset": 418,
       "name": "name"
     },
     {
-      "offset": 434,
+      "offset": 428,
       "name": "predicate"
     },
     {
-      "offset": 448,
+      "offset": 442,
       "name": "route"
     },
     {
-      "offset": 599,
+      "offset": 593,
       "name": "specification"
     },
     {
-      "offset": 612,
+      "offset": 606,
       "name": "right"
     },
     {
-      "offset": 869,
+      "offset": 863,
       "name": "value"
     },
     {
-      "offset": 903,
+      "offset": 897,
       "name": "ids"
     }
   ],
@@ -404,47 +404,47 @@
       "name": "specification"
     },
     {
-      "offset": 455,
+      "offset": 452,
       "name": "id"
     },
     {
-      "offset": 471,
+      "offset": 468,
       "name": "name"
     },
     {
-      "offset": 478,
+      "offset": 475,
       "name": "predicate"
     },
     {
-      "offset": 731,
+      "offset": 728,
       "name": "item"
     },
     {
-      "offset": 829,
+      "offset": 826,
       "name": "ids"
     }
   ],
   "M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.CustomerReferenceIsNot(System.String)": [
     {
-      "offset": 109,
+      "offset": 106,
       "name": "id"
     },
     {
-      "offset": 152,
+      "offset": 149,
       "name": "name"
     },
     {
-      "offset": 197,
+      "offset": 194,
       "name": "predicate"
     }
   ],
   "M:FluentSpecifications.Examples.OrderFulfilment.OrderRules.WorthAtLeast(System.Int32)": [
     {
-      "offset": 92,
+      "offset": 89,
       "name": "id"
     },
     {
-      "offset": 124,
+      "offset": 121,
       "name": "predicate"
     }
   ],
@@ -554,7 +554,7 @@
   ],
   "M:FluentSpecifications.Generators.Tests.GeneratorDiagnosticTests.Unsupported_rule_shapes_are_reported_instead_of_silently_disappearing": [
     {
-      "offset": 1008,
+      "offset": 996,
       "name": "predicate"
     }
   ],
@@ -564,51 +564,51 @@
       "name": "candidates"
     },
     {
-      "offset": 215,
+      "offset": 212,
       "name": "id"
     },
     {
-      "offset": 230,
+      "offset": 227,
       "name": "name"
     },
     {
-      "offset": 238,
+      "offset": 235,
       "name": "predicate"
     },
     {
-      "offset": 299,
+      "offset": 296,
       "name": "specification"
     },
     {
-      "offset": 324,
+      "offset": 321,
       "name": "field"
     },
     {
-      "offset": 353,
+      "offset": 347,
       "name": "name"
     },
     {
-      "offset": 362,
+      "offset": 356,
       "name": "selector"
     },
     {
-      "offset": 400,
+      "offset": 394,
       "name": "number"
     },
     {
-      "offset": 410,
+      "offset": 404,
       "name": "size"
     },
     {
-      "offset": 467,
+      "offset": 461,
       "name": "specification"
     },
     {
-      "offset": 586,
+      "offset": 580,
       "name": "specification"
     },
     {
-      "offset": 642,
+      "offset": 636,
       "name": "specification"
     }
   ],
@@ -636,30 +636,30 @@
   ],
   "P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.Paid": [
     {
-      "offset": 57,
+      "offset": 54,
       "name": "id"
     },
     {
-      "offset": 71,
+      "offset": 68,
       "name": "predicate"
     }
   ],
   "T:FluentSpecifications.Examples.OrderFulfilment.IOrderRepository": [],
   "T:FluentSpecifications.Examples.OrderFulfilment.QuickStartRules": [
     {
-      "offset": 180,
+      "offset": 177,
       "name": "id"
     },
     {
-      "offset": 206,
+      "offset": 203,
       "name": "predicate"
     },
     {
-      "offset": 331,
+      "offset": 325,
       "name": "id"
     },
     {
-      "offset": 361,
+      "offset": 355,
       "name": "predicate"
     }
   ]

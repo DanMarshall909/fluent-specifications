@@ -179,7 +179,7 @@ public sealed class TenantIsolationTests
     {
         await using var database = await TenantDatabase.CreateAsync();
         var repository = new EntityFrameworkRepository<Account>(database.Context);
-        var rule = Spec.Define(BypassRuleId, "Bypass", Bypass(route, database.Context));
+        var rule = Spec.For(BypassRuleId, "Bypass", Bypass(route, database.Context));
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(rule));
@@ -197,7 +197,7 @@ public sealed class TenantIsolationTests
     {
         await using var database = await TenantDatabase.CreateAsync(isGuarded: false);
         var repository = Unguarded(database);
-        var rule = Spec.Define(BypassRuleId, "Bypass", Bypass(route, database.Context));
+        var rule = Spec.For(BypassRuleId, "Bypass", Bypass(route, database.Context));
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(rule));
@@ -215,7 +215,7 @@ public sealed class TenantIsolationTests
         await using var database = await TenantDatabase.CreateAsync(isGuarded: false);
         var repository = Unguarded(database);
         var probe = new Probe();
-        var rule = Spec.Define(BypassRuleId, "Bypass", Uninspectable(route, database.Context, probe));
+        var rule = Spec.For(BypassRuleId, "Bypass", Uninspectable(route, database.Context, probe));
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(rule));
@@ -235,8 +235,8 @@ public sealed class TenantIsolationTests
         var context = database.Context;
         var repository = new EntityFrameworkRepository<Account>(context);
         var probe = new Probe();
-        var harmless = Spec.Define<Account>("account.any", "Any", account => account.Id > 0);
-        var bypass = Spec.Define(BypassRuleId, "Bypass", Uninspectable("helper method", context, probe));
+        var harmless = Spec.For<Account>("account.any", "Any", account => account.Id > 0);
+        var bypass = Spec.For(BypassRuleId, "Bypass", Uninspectable("helper method", context, probe));
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(harmless.And(bypass)));
@@ -257,7 +257,7 @@ public sealed class TenantIsolationTests
         var context = database.Context;
         var repository = new EntityFrameworkRepository<Account>(context);
         Expression<Func<Account, bool>> predicate = account => UnfilteredIn(context).Any(peer => peer.Id == account.Id);
-        var rule = Spec.Define(BypassRuleId, "Bypass", predicate);
+        var rule = Spec.For(BypassRuleId, "Bypass", predicate);
 
         // The application may ignore the filters itself, in exactly the shape that a rule may not.
         var application = context.Accounts.AsNoTracking().Where(predicate);
@@ -276,7 +276,7 @@ public sealed class TenantIsolationTests
     {
         await using var database = await TenantDatabase.CreateAsync();
         var context = database.Context;
-        var rule = Spec.Define<Account>("account.first", "First", account => account.Id > 0);
+        var rule = Spec.For<Account>("account.first", "First", account => account.Id > 0);
 
         Assert.Single(await new EntityFrameworkRepository<Account>(context).ListAsync(rule));
 
@@ -331,7 +331,7 @@ public sealed class TenantIsolationTests
     public async Task Without_the_guard_inspection_accepts_an_inspectable_rule(string name)
     {
         await using var database = await TenantDatabase.CreateAsync(isGuarded: false);
-        var rule = Spec.Define("account.rule", "Rule", RealisticRules.Rule(name, database.Context));
+        var rule = Spec.For("account.rule", "Rule", RealisticRules.Rule(name, database.Context));
 
         var accounts = await Unguarded(database).ListAsync(rule);
 
@@ -347,9 +347,9 @@ public sealed class TenantIsolationTests
         var context = database.Context;
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
-            repository.ListAsync(Spec.Define("account.rule", "Rule", RealisticRules.Rule(name, context))));
+            repository.ListAsync(Spec.For("account.rule", "Rule", RealisticRules.Rule(name, context))));
         var accounts = await repository.ListAsync(
-            Spec.Define("account.rule", "Rule", RealisticRules.Rewritten(name, context)));
+            Spec.For("account.rule", "Rule", RealisticRules.Rewritten(name, context)));
 
         Assert.Equal(
             EntityFrameworkTranslationErrorCodes.UninspectableQuerySource,
@@ -369,7 +369,7 @@ public sealed class TenantIsolationTests
         var context = database.Context;
         var list = new EvasiveRules.TwoFacedList(context.Accounts, context.Unfiltered);
         var wrapped = new ReadOnlyCollection<IQueryable<Account>>(list);
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             BypassRuleId,
             "Bypass",
             account => wrapped[0].Any(peer => peer.Id == account.Id));
@@ -401,8 +401,8 @@ public sealed class TenantIsolationTests
         }
 
         var rule = kind == "queries"
-            ? Spec.Define<Account>(BypassRuleId, "Bypass", account => query.Any(peer => peer.Id == account.Id))
-            : Spec.Define<Account>(
+            ? Spec.For<Account>(BypassRuleId, "Bypass", account => query.Any(peer => peer.Id == account.Id))
+            : Spec.For<Account>(
                 BypassRuleId,
                 "Bypass",
                 account => ((IEnumerable<int>)lists[0]).Contains(account.Id));
@@ -432,7 +432,7 @@ public sealed class TenantIsolationTests
         var withoutTheLibrary = (Commands: database.Commands.Executed.Count, Calls: probe.Reset());
 
         database.Commands.Reset();
-        var accounts = await repository.ListAsync(Spec.Define("account.known", "Known", predicate));
+        var accounts = await repository.ListAsync(Spec.For("account.known", "Known", predicate));
 
         Assert.Equal([OwnAccountId], accounts.Select(account => account.Id));
         Assert.True(withoutTheLibrary.Calls > 0);
@@ -450,7 +450,7 @@ public sealed class TenantIsolationTests
         _ = database.Context.Accounts.AsNoTracking().Where(predicate).ToQueryString();
         var readsByEntityFramework = probe.Reset();
 
-        var rule = Spec.Define("account.limited", "Limited", predicate);
+        var rule = Spec.For("account.limited", "Limited", predicate);
         Assert.True(new RelationalSpecTranslator<Account>(database.Context).Prepare(rule).IsSuccess);
 
         Assert.Equal(readsByEntityFramework, probe.Invocations);
@@ -463,7 +463,7 @@ public sealed class TenantIsolationTests
         var context = database.Context;
         var repository = new EntityFrameworkRepository<Account>(context);
         var probe = new Probe();
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.known",
             "Known",
             account => probe.Same(new[] { OwnAccountId }).Contains(account.Id));
@@ -471,7 +471,7 @@ public sealed class TenantIsolationTests
         Assert.True(new RelationalSpecTranslator<Account>(context).Prepare(rule).IsSuccess);
         var callsToPrepareTheFilter = probe.Reset();
         var page = await repository.PageAsync(Search.Matching(rule)
-            .Sorted.By[SearchField.Define<Account, int>("Id", account => account.Id)].Asc
+            .Sorted.By[SearchField.For<Account, int>("Id", account => account.Id)].Asc
             .Page(1).OfSize(10));
 
         // The filter, the shaped page, the count, and the rows.
@@ -506,7 +506,7 @@ public sealed class TenantIsolationTests
     {
         await using var database = await TenantDatabase.CreateAsync();
         var repository = new EntityFrameworkRepository<Account>(database.Context);
-        var rule = Spec.Define("account.known", "Known", Legitimate(source, database.Context));
+        var rule = Spec.For("account.known", "Known", Legitimate(source, database.Context));
 
         var accounts = await repository.ListAsync(rule);
 
@@ -547,7 +547,7 @@ public sealed class TenantIsolationTests
             StringComparison.Ordinal);
     }
 
-    private static Spec<Account> HasInvoicesByFunction(TenantDbContext context) => Spec.Define<Account>(
+    private static Spec<Account> HasInvoicesByFunction(TenantDbContext context) => Spec.For<Account>(
         "account.function",
         "Function",
         account => context.InvoicesFor(account.Id).Any() && context.InvoicesFor(OwnAccountId).Any());
@@ -557,13 +557,13 @@ public sealed class TenantIsolationTests
     {
         await using var database = await TenantDatabase.CreateAsync();
         var repository = new EntityFrameworkRepository<Account>(database.Context);
-        var bypass = Spec.Define(
+        var bypass = Spec.For(
             BypassRuleId,
             "Bypass",
             Bypass("captured query", database.Context));
         var rule = Spec.Always<Account>().And.Not(bypass.Named("account.wrapper", "Wrapper"));
         var search = Search.Matching(rule)
-            .Sorted.By[SearchField.Define<Account, int>("Id", account => account.Id)].Asc
+            .Sorted.By[SearchField.For<Account, int>("Id", account => account.Id)].Asc
             .Page(1).OfSize(10);
         database.Commands.Reset();
 
@@ -614,8 +614,8 @@ public sealed class TenantIsolationTests
             _ => account => factory().Count(peer => peer.Id == account.Id)
         };
         var search = Search.All<Account>()
-            .Sorted.By[SearchField.Define<Account, int>("Id", account => account.Id)].Asc
-            .Then.By[SearchField.Define("Peers", selector)].Asc
+            .Sorted.By[SearchField.For<Account, int>("Id", account => account.Id)].Asc
+            .Then.By[SearchField.For("Peers", selector)].Asc
             .Page(1).OfSize(10);
         database.Commands.Reset();
 
@@ -635,12 +635,12 @@ public sealed class TenantIsolationTests
         await using var database = await TenantDatabase.CreateAsync();
         var context = database.Context;
         var repository = new EntityFrameworkRepository<Account>(context);
-        var invoiced = Spec.Define<Account>(
+        var invoiced = Spec.For<Account>(
             "account.invoiced",
             "Invoiced",
             account => context.Invoices.Any(invoice => invoice.AccountId == account.Id));
         var recent = context.Invoices.Where(invoice => invoice.Id > 0);
-        var invoicedRecently = Spec.Define<Account>(
+        var invoicedRecently = Spec.For<Account>(
             "account.invoiced-recently",
             "Invoiced recently",
             account => recent.Any(invoice => invoice.AccountId == account.Id));
@@ -655,7 +655,7 @@ public sealed class TenantIsolationTests
         await using var database = await TenantDatabase.CreateAsync();
         var context = database.Context;
         var repository = new EntityFrameworkRepository<Account>(context);
-        var raw = Spec.Define<Account>(
+        var raw = Spec.For<Account>(
             "account.raw",
             "Raw",
             account => context.Accounts

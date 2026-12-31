@@ -7,9 +7,9 @@ namespace FluentSpecifications.Core.Tests;
 public sealed class CompositionTests
 {
     [Fact]
-    public void Define_creates_a_rule_that_matches_its_predicate()
+    public void For_creates_a_rule_that_matches_its_predicate()
     {
-        var paid = Spec.Define<Order>(
+        var paid = Spec.For<Order>(
             id: "order.paid",
             name: "Paid",
             predicate: order => order.Paid);
@@ -64,7 +64,7 @@ public sealed class CompositionTests
     }
 
     private static Spec<Order> Rule(string name, Expression<Func<Order, bool>> predicate) =>
-        Spec.Define(
+        Spec.For(
             id: $"order.{name}",
             name: name,
             predicate: predicate);

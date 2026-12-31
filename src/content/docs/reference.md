@@ -14,7 +14,7 @@ infrastructure translation without changing that meaning.
 | Concept | Responsibility |
 | --- | --- |
 | `Spec<T>` | Immutable Boolean rule and composition surface |
-| `Spec.Define` | Create a named leaf from an expression |
+| `Spec.For` | Create a named leaf from an expression |
 | `Spec.Always<T>()` | Explicit rule that always passes |
 | `Spec.Never<T>()` | Explicit rule that never passes |
 | `Spec.AllOf` | Conjunction over a single immutable snapshot |

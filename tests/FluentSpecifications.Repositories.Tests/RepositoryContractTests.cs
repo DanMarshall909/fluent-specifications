@@ -30,9 +30,9 @@ public sealed class RepositoryContractTests
     {
         IReadRepository<int> repository =
             new InMemoryReadRepository<int>([1, 2, 3, 4]);
-        var even = Spec.Define<int>("number.even", "Even", number => number % 2 == 0);
+        var even = Spec.For<int>("number.even", "Even", number => number % 2 == 0);
         var search = Search.Matching(even)
-            .Sorted.By[SearchField.Define<int, int>("Value", number => number)].Desc
+            .Sorted.By[SearchField.For<int, int>("Value", number => number)].Desc
             .Page(1).OfSize(1);
 
         Assert.Equal([2, 4], await repository.ListAsync(even));

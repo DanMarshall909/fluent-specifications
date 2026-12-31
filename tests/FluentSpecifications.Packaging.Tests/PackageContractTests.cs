@@ -213,7 +213,7 @@ public sealed class PackageContractTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Paid =>
-                    Spec.Define<Order>("order.paid", "Paid", order => order.Paid);
+                    Spec.For<Order>("order.paid", "Paid", order => order.Paid);
 
                 [Expose]
                 public static Spec<Order> CanShip =>

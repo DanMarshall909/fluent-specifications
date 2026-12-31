@@ -11,7 +11,7 @@ public sealed class NegationDiagnosticTests
     private const string ArchivedContextKey = "policy";
     private const string ArchivedContextValue = "retention";
 
-    private static readonly Spec<Order> Paid = Spec.Define<Order>(
+    private static readonly Spec<Order> Paid = Spec.For<Order>(
         "order.paid",
         "Paid",
         order => order.Paid,
@@ -19,7 +19,7 @@ public sealed class NegationDiagnosticTests
         code: PaidCode,
         path: PaidPath);
 
-    private static readonly Spec<Order> Archived = Spec.Define<Order>(
+    private static readonly Spec<Order> Archived = Spec.For<Order>(
         "order.archived",
         "Archived",
         order => order.Archived,
@@ -166,7 +166,7 @@ public sealed class NegationDiagnosticTests
     }
 
     private static Spec<Order> Rule(string id, Expression<Func<Order, bool>> predicate) =>
-        Spec.Define($"order.{id}", id, predicate);
+        Spec.For($"order.{id}", id, predicate);
 
     private sealed class EvaluationProbe
     {

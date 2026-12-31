@@ -51,7 +51,7 @@ path, and explicitly supplied context:
 [Fact]
 public void Check_returns_a_structured_business_failure()
 {
-    var paid = Spec.Define<Order>(
+    var paid = Spec.For<Order>(
         id: "order.paid",
         name: "Paid",
         predicate: order => order.Paid,

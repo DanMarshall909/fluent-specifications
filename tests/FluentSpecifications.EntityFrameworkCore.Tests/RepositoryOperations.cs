@@ -17,10 +17,10 @@ internal static class RepositoryOperations
     public const string RuleId = "account.rule";
 
     private static readonly SearchField<Account> Id =
-        SearchField.Define<Account, int>("Id", account => account.Id);
+        SearchField.For<Account, int>("Id", account => account.Id);
 
     private static readonly Spec<Account> IsOther =
-        Spec.Define<Account>("account.other", "Other", account => account.Id == OtherAccountId);
+        Spec.For<Account>("account.other", "Other", account => account.Id == OtherAccountId);
 
     private static readonly Dictionary<
         string,
@@ -87,14 +87,14 @@ internal static class RepositoryOperations
     }
 
     private static Spec<Account> Rule(Expression<Func<Account, bool>> predicate) =>
-        Spec.Define(RuleId, "Rule", predicate);
+        Spec.For(RuleId, "Rule", predicate);
 
     private static OrderedSearch<Account> Matching(Expression<Func<Account, bool>> predicate) =>
         Search.Matching(Rule(predicate)).Sorted.By[Id].Asc;
 
     private static OrderedSearch<Account> SortedBy(Expression<Func<Account, bool>> predicate) =>
         Search.All<Account>()
-            .Sorted.By[SearchField.Define(
+            .Sorted.By[SearchField.For(
                 "Rule",
                 Expression.Lambda<Func<Account, int>>(
                     Expression.Condition(predicate.Body, Expression.Constant(0), Expression.Constant(1)),
