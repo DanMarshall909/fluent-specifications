@@ -564,6 +564,55 @@ h3 {
   box-shadow: var(--shadow-soft);
 }
 
+.code-block {
+  position: relative;
+}
+
+.prose .code-block {
+  margin-block: 1.15rem;
+}
+
+.prose .code-block pre {
+  margin-block: 0;
+}
+
+.copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--paper-raised);
+  color: var(--code-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease;
+}
+
+.code-block:hover .copy-button,
+.copy-button:focus-visible {
+  opacity: 1;
+}
+
+.copy-button:hover {
+  color: var(--ink);
+}
+
+.copy-button[data-copied] {
+  color: var(--code-status);
+}
+
+@media (hover: none) {
+  .copy-button {
+    opacity: 1;
+  }
+}
+
 .parameter-hint::before {
   content: attr(data-parameter-hint);
   margin-right: 0.3em;
@@ -799,8 +848,11 @@ h3 {
     gap: 0.25rem;
   }
 
-  .prose pre {
+  .prose .code-block {
     margin-inline: -0.75rem;
+  }
+
+  .prose pre {
     padding: 1rem 0.9rem;
     border-radius: 0.35rem;
     box-shadow: none;
