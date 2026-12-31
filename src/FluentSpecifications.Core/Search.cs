@@ -33,7 +33,7 @@ public sealed class SearchField<T>
 
 public static class SearchField
 {
-    public static SearchField<T> Define<T, TValue>(
+    public static SearchField<T> For<T, TValue>(
         string name,
         Expression<Func<T, TValue>> selector)
     {

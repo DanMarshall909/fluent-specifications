@@ -59,7 +59,7 @@ public sealed class QueryFilterGuardRegistrationTests
 
         // There is no filter to remove, so a call that inspection cannot see into is harmless.
         var items = await repository.ListAsync(
-            Spec.Define<Item>("item.known", "Known", item => Ids().Contains(item.Id)));
+            Spec.For<Item>("item.known", "Known", item => Ids().Contains(item.Id)));
 
         Assert.Single(items);
     }
@@ -137,7 +137,7 @@ public sealed class QueryFilterGuardRegistrationTests
             }
 
             var repository = new EntityFrameworkRepository<Account>(context);
-            var bypass = Spec.Define<Account>(
+            var bypass = Spec.For<Account>(
                 "account.bypass",
                 "Bypass",
                 account => context.Unfiltered.Any(peer => peer.Id == account.Id));

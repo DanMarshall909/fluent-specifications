@@ -11,7 +11,7 @@ public sealed partial class CheckResultSerializationTests
     private const int ContextValue = 100;
     private const string ErrorMessage = "boom";
 
-    private static readonly Spec<Order> Paid = Spec.Define<Order>(
+    private static readonly Spec<Order> Paid = Spec.For<Order>(
         "order.paid",
         "Paid",
         order => order.Paid,
@@ -21,10 +21,10 @@ public sealed partial class CheckResultSerializationTests
         context: new Dictionary<string, object?> { [ContextKey] = ContextValue });
 
     private static readonly Spec<Order> Archived =
-        Spec.Define<Order>("order.archived", "Archived", order => order.Archived);
+        Spec.For<Order>("order.archived", "Archived", order => order.Archived);
 
     private static readonly Spec<Order> Broken =
-        Spec.Define<Order>("order.broken", "Broken", order => Throw());
+        Spec.For<Order>("order.broken", "Broken", order => Throw());
 
     [Fact]
     public void A_result_with_errors_nested_causes_context_and_negation_round_trips()
@@ -72,7 +72,7 @@ public sealed partial class CheckResultSerializationTests
             ["outcome"] = CheckOutcome.Failed,
             ["nothing"] = null
         };
-        var rule = Spec.Define<Order>("order.context", "Context", order => false, context: context);
+        var rule = Spec.For<Order>("order.context", "Context", order => false, context: context);
 
         var restored = RoundTrip(rule.Check(new Order()));
 
@@ -245,7 +245,7 @@ public sealed partial class CheckResultSerializationTests
     {
         const int alternatives = 100;
         var rule = Spec.AnyOf(Enumerable.Range(0, alternatives).Select(index =>
-            Spec.Define<Order>($"order.option-{index}", "Option", order => order.Paid)));
+            Spec.For<Order>($"order.option-{index}", "Option", order => order.Paid)));
 
         var restored = RoundTrip(rule.Check(new Order()));
 

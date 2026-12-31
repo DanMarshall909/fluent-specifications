@@ -11,7 +11,7 @@ namespace FluentSpecifications.EntityFrameworkCore.Tests;
 public sealed class CapturedValuePinningTests
 {
     private static readonly SearchField<Account> Id =
-        SearchField.Define<Account, int>("Id", account => account.Id);
+        SearchField.For<Account, int>("Id", account => account.Id);
 
     private static readonly Dictionary<string, Func<IReadRepository<Account>, Spec<Account>, Task>> Operations = new()
     {
@@ -46,7 +46,7 @@ public sealed class CapturedValuePinningTests
     {
         await using var database = await TenantDatabase.CreateAsync(isGuarded);
         var probe = new Probe { Source = database.Context.Accounts };
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.twice",
             "Twice",
             account => probe.Counted.Any(peer => peer.Id == account.Id) &&
@@ -64,7 +64,7 @@ public sealed class CapturedValuePinningTests
     {
         await using var database = await TenantDatabase.CreateAsync(isGuarded);
         var probe = new Probe { Source = database.Context.Accounts };
-        var field = SearchField.Define<Account, int>(
+        var field = SearchField.For<Account, int>(
             "Peers",
             account => probe.Counted.Count(peer => peer.Id == account.Id));
 
@@ -80,7 +80,7 @@ public sealed class CapturedValuePinningTests
     {
         await using var database = await TenantDatabase.CreateAsync(isGuarded);
         var broken = new Broken();
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.broken",
             "Broken",
             account => broken.Query.Any(peer => peer.Id == account.Id));
@@ -105,7 +105,7 @@ public sealed class CapturedValuePinningTests
         await using var database = await TenantDatabase.CreateAsync(isGuarded);
         var broken = new Broken();
         var isUsed = false;
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.skipped",
             "Skipped",
             account => !isUsed || broken.Query.Any(peer => peer.Id == account.Id));
@@ -127,7 +127,7 @@ public sealed class CapturedValuePinningTests
         var plain = Assert.Single(database.Commands.Executed);
         database.Commands.Reset();
 
-        await Repository(database).ListAsync(Spec.Define("account.known", "Known", predicate));
+        await Repository(database).ListAsync(Spec.For("account.known", "Known", predicate));
 
         Assert.Contains("@ids", plain);
         Assert.Contains("@name", plain);
@@ -153,7 +153,7 @@ public sealed class CapturedValuePinningTests
         var plain = Assert.Single(database.Commands.Executed);
         database.Commands.Reset();
 
-        await Repository(database).ListAsync(Spec.Define("account.known", "Known", predicate));
+        await Repository(database).ListAsync(Spec.For("account.known", "Known", predicate));
 
         Assert.Equal([plain], database.Commands.Executed);
     }
@@ -169,7 +169,7 @@ public sealed class CapturedValuePinningTests
         var plain = Assert.Single(database.Commands.Executed);
         database.Commands.Reset();
 
-        await Repository(database).ListAsync(Spec.Define("account.past", "Past", predicate));
+        await Repository(database).ListAsync(Spec.For("account.past", "Past", predicate));
 
         Assert.Contains("'now'", plain);
         Assert.Equal([plain], database.Commands.Executed);
@@ -207,7 +207,7 @@ public sealed class CapturedValuePinningTests
             IEnumerable<int> sequence = [id];
             var peers = database.Context.Accounts.Where(peer => peer.Id != id);
             var queries = new[] { peers };
-            return repository.ListAsync(Spec.Define<Account>(
+            return repository.ListAsync(Spec.For<Account>(
                 "account.varied",
                 "Varied",
                 account => peers.Any(peer => ids.Contains(peer.Id)) ||
@@ -224,7 +224,7 @@ public sealed class CapturedValuePinningTests
         await using var database = await TenantDatabase.CreateAsync(isGuarded);
         await using var other = await TenantDatabase.CreateAsync(isGuarded);
         IQueryable<Account> foreign = other.Context.Accounts;
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.foreign",
             "Foreign",
             account => foreign.Any(peer => peer.Id == account.Id));
@@ -251,7 +251,7 @@ public sealed class CapturedValuePinningTests
         var ordered = context.Accounts
             .Where(account => invoices.Any(invoice => invoice.AccountId == account.Id))
             .OrderBy(account => account.Id);
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.typed",
             "Typed",
             account => set.AsQueryable().Any(peer => peer.Id == account.Id) &&
@@ -269,7 +269,7 @@ public sealed class CapturedValuePinningTests
         var included = context.Accounts
             .Where(account => invoices.Any(invoice => invoice.AccountId == account.Id))
             .Include(account => account.Invoices);
-        var rule = Spec.Define<Account>(
+        var rule = Spec.For<Account>(
             "account.included",
             "Included",
             account => included.Any(peer => peer.Id == account.Id));

@@ -147,7 +147,7 @@ public sealed class InMemoryReadRepositoryTests
     public async Task A_rule_that_throws_fails_the_operation_with_rule_identity()
     {
         var repository = new InMemoryReadRepository<Item>(Items);
-        var broken = Spec.Define<Item>("item.broken", "Broken", item => item.Tags[5].Length > 0);
+        var broken = Spec.For<Item>("item.broken", "Broken", item => item.Tags[5].Length > 0);
 
         var exception = await Assert.ThrowsAsync<SpecificationEvaluationException>(() =>
             repository.ListAsync(broken));
@@ -167,7 +167,7 @@ public sealed class InMemoryReadRepositoryTests
     private static SearchField<Item> Field<TValue>(
         string name,
         System.Linq.Expressions.Expression<Func<Item, TValue>> selector) =>
-        SearchField.Define(name, selector);
+        SearchField.For(name, selector);
 
     private sealed record Item(int Id, string Name, int? Rank)
     {

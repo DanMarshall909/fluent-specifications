@@ -338,7 +338,7 @@ public sealed class OrderFulfilmentExamples
     {
         await using var database = await ExampleDatabase.CreateAsync();
         database.CommandCounter.Reset();
-        var unsupported = SearchField.Define<Order, string>(
+        var unsupported = SearchField.For<Order, string>(
             "NormalizedCustomerName",
             order => Normalize(order.CustomerName));
         var request = Search.Matching(Paid)
@@ -360,7 +360,7 @@ public sealed class OrderFulfilmentExamples
     {
         await using var database = await ExampleDatabase.CreateAsync();
         database.CommandCounter.Reset();
-        var unsupported = SearchField.Define<Order, string>(
+        var unsupported = SearchField.For<Order, string>(
             "NormalizedCustomerName",
             order => Normalize(order.CustomerName));
         var request = Order.Search

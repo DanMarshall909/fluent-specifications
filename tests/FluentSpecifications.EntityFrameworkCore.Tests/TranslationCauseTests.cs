@@ -17,7 +17,7 @@ public sealed class TranslationCauseTests
         var repository = new EntityFrameworkRepository<Unmapped>(context);
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
-            repository.ListAsync(Spec.Define<Unmapped>("unmapped.any", "Any", item => item.Id > 0)));
+            repository.ListAsync(Spec.For<Unmapped>("unmapped.any", "Any", item => item.Id > 0)));
 
         var error = Assert.Single(exception.Errors);
         Assert.Equal(EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable, error.Code);
@@ -35,7 +35,7 @@ public sealed class TranslationCauseTests
         var repository = new EntityFrameworkRepository<Item>(context);
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
-            repository.CountAsync(Spec.Define<Item>("item.positive", "Positive", item => item.Id > 0)));
+            repository.CountAsync(Spec.For<Item>("item.positive", "Positive", item => item.Id > 0)));
 
         var error = Assert.Single(exception.Errors);
         Assert.Equal(EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable, error.Code);
@@ -49,7 +49,7 @@ public sealed class TranslationCauseTests
         await using var connection = await OpenAsync();
         await using var context = new PlainDbContext(Options<PlainDbContext>(connection));
         var repository = new EntityFrameworkRepository<Item>(context);
-        var rule = Spec.Define<Item>("item.visible", "Visible", item => IsVisible(item.Id));
+        var rule = Spec.For<Item>("item.visible", "Visible", item => IsVisible(item.Id));
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(rule));
@@ -70,7 +70,7 @@ public sealed class TranslationCauseTests
         await using var connection = await OpenAsync();
         await using var context = new PlainDbContext(Options<PlainDbContext>(connection));
         var repository = new EntityFrameworkRepository<Item>(context);
-        var rule = Spec.Define<Item>("item.visible", "Visible", item => IsVisible(item.Id));
+        var rule = Spec.For<Item>("item.visible", "Visible", item => IsVisible(item.Id));
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(rule.Or(rule)));
@@ -86,7 +86,7 @@ public sealed class TranslationCauseTests
         await using var context = new PlainDbContext(Options<PlainDbContext>(connection));
         var repository = new EntityFrameworkRepository<Item>(context);
         var search = Search.All<Item>()
-            .Sorted.By[SearchField.Define<Item, bool>("Visible", item => IsVisible(item.Id))].Asc;
+            .Sorted.By[SearchField.For<Item, bool>("Visible", item => IsVisible(item.Id))].Asc;
 
         var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
             repository.ListAsync(search));

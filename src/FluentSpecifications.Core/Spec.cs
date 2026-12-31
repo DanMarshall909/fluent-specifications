@@ -102,7 +102,7 @@ public static class Spec
     /// <summary>The rule ID of <see cref="Never{T}"/>.</summary>
     public const string NeverRuleId = "spec.never";
 
-    public static Spec<T> Define<T>(
+    public static Spec<T> For<T>(
         string id,
         string name,
         Expression<Func<T, bool>> predicate,
@@ -128,7 +128,7 @@ public static class Spec
     /// The compiler supplies <c>declaringMember</c>. To choose a different name,
     /// pass it to the overload that takes one.
     /// </remarks>
-    public static Spec<T> Define<T>(
+    public static Spec<T> For<T>(
         string id,
         Expression<Func<T, bool>> predicate,
         string? failure = null,
@@ -136,7 +136,7 @@ public static class Spec
         string? path = null,
         IReadOnlyDictionary<string, object?>? context = null,
         [CallerMemberName] string declaringMember = "") =>
-        Define(id, RuleName.FromMember(declaringMember), predicate, failure, code, path, context);
+        For(id, RuleName.FromMember(declaringMember), predicate, failure, code, path, context);
 
     public static Spec<T> Always<T>() => SpecConstants<T>.Always;
 

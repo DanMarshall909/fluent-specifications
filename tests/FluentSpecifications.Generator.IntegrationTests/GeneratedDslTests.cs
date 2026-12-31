@@ -183,58 +183,58 @@ public static partial class OrderRules
 
     [Expose]
     public static readonly Spec<Order> Domestic =
-        Spec.Define<Order>("order.domestic", "Domestic", order => order.Region == "AU");
+        Spec.For<Order>("order.domestic", "Domestic", order => order.Region == "AU");
 
     public static Spec<Order> Paid =>
-        Spec.Define<Order>("order.paid", "Paid", order => order.Paid);
+        Spec.For<Order>("order.paid", "Paid", order => order.Paid);
 
     public static Spec<Order> HasDeliveryAddress =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.has-delivery-address",
             "Has delivery address",
             order => order.HasAddress);
 
     public static Spec<Order> HighPriority =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.high-priority",
             "High priority",
             order => order.HighPriority);
 
     public static Spec<Order> Suspended =>
-        Spec.Define<Order>("order.suspended", "Suspended", order => order.Suspended);
+        Spec.For<Order>("order.suspended", "Suspended", order => order.Suspended);
 
     public static Spec<Order> ManualOverride =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.manual-override",
             "Manual override",
             order => order.ManualOverride);
 
     public static Spec<Order> WorthAtLeast(decimal amount) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.worth-at-least",
             "Worth at least",
             order => order.Total >= amount);
 
     public static Spec<Order> WorthAtLeast(long amount) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.worth-at-least-long",
             "Worth at least",
             order => order.Total >= amount);
 
     public static Spec<Order> InAnyRegion(params string[] regions) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.in-any-region",
             "In any region",
             order => regions.Contains(order.Region));
 
     public static Spec<Order> RegionNamed(string @class) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.region-named",
             "Region named",
             order => order.Region == @class);
 
     public static Spec<Order> InRegion(string region = "AU") =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.in-region",
             "In region",
             order => order.Region == region);
@@ -244,7 +244,7 @@ public static partial class OrderRules
         get
         {
             Interlocked.Increment(ref _countedAccessCount);
-            return Spec.Define<Order>("order.counted", "Counted", _ => true);
+            return Spec.For<Order>("order.counted", "Counted", _ => true);
         }
     }
 

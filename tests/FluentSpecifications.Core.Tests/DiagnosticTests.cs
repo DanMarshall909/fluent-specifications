@@ -38,7 +38,7 @@ public sealed class DiagnosticTests
     [Fact]
     public void Check_returns_a_structured_business_failure()
     {
-        var paid = Spec.Define<Order>(
+        var paid = Spec.For<Order>(
             id: "order.paid",
             name: "Paid",
             predicate: order => order.Paid,
@@ -199,7 +199,7 @@ public sealed class DiagnosticTests
         {
             ["minimum"] = 100m
         };
-        var valuable = Spec.Define<Order>(
+        var valuable = Spec.For<Order>(
             id: "order.valuable",
             name: "Valuable",
             predicate: _ => false,
@@ -219,7 +219,7 @@ public sealed class DiagnosticTests
         string name,
         Expression<Func<Order, bool>> predicate,
         string? failure = null) =>
-        Spec.Define($"order.{id}", name, predicate, failure);
+        Spec.For($"order.{id}", name, predicate, failure);
 
     private static class ExceptionProbe
     {

@@ -140,7 +140,7 @@ public async Task An_unmapped_entity_is_reported_as_an_unqueryable_set_with_the_
     var repository = new EntityFrameworkRepository<Unmapped>(context);
 
     var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
-        repository.ListAsync(Spec.Define<Unmapped>("unmapped.any", "Any", item => item.Id > 0)));
+        repository.ListAsync(Spec.For<Unmapped>("unmapped.any", "Any", item => item.Id > 0)));
 
     var error = Assert.Single(exception.Errors);
     Assert.Equal(EntityFrameworkTranslationErrorCodes.EntitySetUnqueryable, error.Code);
@@ -251,8 +251,8 @@ public async Task The_guard_finds_a_bypass_inside_a_helper_and_names_the_rule()
     var context = database.Context;
     var repository = new EntityFrameworkRepository<Account>(context);
     var probe = new Probe();
-    var harmless = Spec.Define<Account>("account.any", "Any", account => account.Id > 0);
-    var bypass = Spec.Define(BypassRuleId, "Bypass", Uninspectable("helper method", context, probe));
+    var harmless = Spec.For<Account>("account.any", "Any", account => account.Id > 0);
+    var bypass = Spec.For(BypassRuleId, "Bypass", Uninspectable("helper method", context, probe));
 
     var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
         repository.ListAsync(harmless.And(bypass)));
@@ -281,7 +281,7 @@ public async Task A_rule_that_ignores_query_filters_is_refused_before_any_comman
 {
     await using var database = await TenantDatabase.CreateAsync();
     var repository = new EntityFrameworkRepository<Account>(database.Context);
-    var rule = Spec.Define(BypassRuleId, "Bypass", Bypass(route, database.Context));
+    var rule = Spec.For(BypassRuleId, "Bypass", Bypass(route, database.Context));
 
     var exception = await Assert.ThrowsAsync<SpecificationTranslationException>(() =>
         repository.ListAsync(rule));

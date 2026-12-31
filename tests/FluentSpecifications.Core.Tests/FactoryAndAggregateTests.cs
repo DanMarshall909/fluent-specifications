@@ -10,26 +10,26 @@ public sealed class FactoryAndAggregateTests
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    public void Define_rejects_a_blank_id(string id)
+    public void For_rejects_a_blank_id(string id)
     {
         Assert.Throws<ArgumentException>(() =>
-            Spec.Define<Order>(id, "Paid", order => order.Paid));
+            Spec.For<Order>(id, "Paid", order => order.Paid));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    public void Define_rejects_a_blank_name(string name)
+    public void For_rejects_a_blank_name(string name)
     {
         Assert.Throws<ArgumentException>(() =>
-            Spec.Define<Order>("order.paid", name, order => order.Paid));
+            Spec.For<Order>("order.paid", name, order => order.Paid));
     }
 
     [Fact]
-    public void Define_rejects_a_null_predicate()
+    public void For_rejects_a_null_predicate()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            Spec.Define<Order>(
+            Spec.For<Order>(
                 "order.paid",
                 "Paid",
                 (Expression<Func<Order, bool>>)null!));
@@ -106,7 +106,7 @@ public sealed class FactoryAndAggregateTests
     [Fact]
     public void Explicitly_nullable_candidates_are_decided_by_the_rule()
     {
-        var missing = Spec.Define<Order?>(
+        var missing = Spec.For<Order?>(
             "order.missing",
             "Missing",
             order => order == null);
@@ -116,7 +116,7 @@ public sealed class FactoryAndAggregateTests
     }
 
     private static Spec<Order> Rule(string name, Expression<Func<Order, bool>> predicate) =>
-        Spec.Define($"order.{name}", name, predicate);
+        Spec.For($"order.{name}", name, predicate);
 
     private sealed record Order(bool Paid = false, bool Priority = false);
 

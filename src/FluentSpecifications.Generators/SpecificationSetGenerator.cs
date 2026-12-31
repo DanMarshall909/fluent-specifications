@@ -447,7 +447,7 @@ public sealed class SpecificationSetGenerator : IIncrementalGenerator
                     .Append(catalog.CandidateType)
                     .Append("> ")
                     .Append(CacheFieldName(field))
-                    .Append(" = global::FluentSpecifications.SearchField.Define<")
+                    .Append(" = global::FluentSpecifications.SearchField.For<")
                     .Append(catalog.CandidateType)
                     .Append(", ")
                     .Append(field.Type)

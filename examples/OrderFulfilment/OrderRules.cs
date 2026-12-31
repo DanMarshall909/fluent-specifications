@@ -6,46 +6,46 @@ namespace FluentSpecifications.Examples.OrderFulfilment;
 public static partial class OrderRules
 {
     public static Spec<Order> Paid =>
-        Spec.Define<Order>("order.paid", order => order.Paid);
+        Spec.For<Order>("order.paid", order => order.Paid);
 
     public static Spec<Order> HasDeliveryAddress =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.has-delivery-address",
             order => order.HasDeliveryAddress);
 
     public static Spec<Order> HighPriority =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.high-priority",
             order => order.HighPriority);
 
     public static Spec<Order> Suspended =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.suspended",
             order => order.Suspended);
 
     public static Spec<Order> ManualOverride =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.manual-override",
             order => order.ManualOverride);
 
     public static Spec<Order> WorthAtLeast(int minimumCents) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.worth-at-least",
             order => order.TotalCents >= minimumCents);
 
     public static Spec<Order> CustomerReferenceIsNot(string blockedReference) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.customer-reference-is-not",
             "Customer reference is not blocked",
             order => order.CustomerReference != blockedReference);
 
     public static Spec<Order> CustomerNamedExactly(string expected) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.customer-named-exactly",
             order => order.CustomerName == expected);
 
     public static Spec<Order> CustomerNamedIgnoringCase(string expected) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.customer-named-ignoring-case",
             order => string.Equals(
                 order.CustomerName,
@@ -53,27 +53,27 @@ public static partial class OrderRules
                 StringComparison.OrdinalIgnoreCase));
 
     public static Spec<Order> CustomerNamedByDomainMethod(string expected) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.customer-named-by-domain-method",
             order => order.HasCustomerName(expected));
 
     public static Spec<Order> HasCustomerNamed(string expected) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.has-customer-named",
             order => order.Customer != null && order.Customer.Name == expected);
 
     public static Spec<Order> UnsafeCustomerNamed(string expected) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.unsafe-customer-named",
             order => order.Customer!.Name == expected);
 
     public static Spec<Order> CreatedBefore(DateTime cutoff) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.created-before",
             order => order.CreatedAt < cutoff);
 
     public static Spec<Order> ProviderTimestampBefore(DateTimeOffset cutoff) =>
-        Spec.Define<Order>(
+        Spec.For<Order>(
             "order.provider-timestamp-before",
             order => order.ProviderTimestamp < cutoff);
 

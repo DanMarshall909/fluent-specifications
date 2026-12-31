@@ -8,9 +8,9 @@ public sealed class DiagnosticInvariantTests
 {
     private const int UndefinedEnumValue = 99;
 
-    private static readonly Spec<bool> Rule = Spec.Define<bool>("flag.set", "Set", flag => flag);
+    private static readonly Spec<bool> Rule = Spec.For<bool>("flag.set", "Set", flag => flag);
 
-    private static readonly Spec<bool> Broken = Spec.Define<bool>("flag.broken", "Broken", flag => Throw());
+    private static readonly Spec<bool> Broken = Spec.For<bool>("flag.broken", "Broken", flag => Throw());
 
     private static RuleFailure Failure => Assert.Single(Rule.Check(false).Failures);
 
@@ -111,7 +111,7 @@ public sealed class DiagnosticInvariantTests
     [Fact]
     public void An_exception_without_a_message_is_still_reported()
     {
-        var rule = Spec.Define<bool>("flag.silent", "Silent", flag => ThrowWithoutMessage());
+        var rule = Spec.For<bool>("flag.silent", "Silent", flag => ThrowWithoutMessage());
 
         var error = Assert.Single(rule.Check(true).Errors);
 

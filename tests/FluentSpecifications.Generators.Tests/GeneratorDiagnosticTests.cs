@@ -19,7 +19,7 @@ public sealed class GeneratorDiagnosticTests
             public class OrderRules
             {
                 public static Spec<Order> Paid =>
-                    Spec.Define<Order>("order.paid", "Paid", _ => true);
+                    Spec.For<Order>("order.paid", "Paid", _ => true);
             }
             """;
 
@@ -45,7 +45,7 @@ public sealed class GeneratorDiagnosticTests
             {
                 [Expose]
                 public static Spec<Order> CanShip =>
-                    Spec.Define<Order>("order.can-ship", "Can ship", _ => true);
+                    Spec.For<Order>("order.can-ship", "Can ship", _ => true);
             }
             """;
 
@@ -67,7 +67,7 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Paid =>
-                    Spec.Define<Order>("order.paid", "Paid", _ => true);
+                    Spec.For<Order>("order.paid", "Paid", _ => true);
             }
             """;
 
@@ -90,18 +90,18 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Mutable =
-                    Spec.Define<Order>("order.mutable", "Mutable", _ => true);
+                    Spec.For<Order>("order.mutable", "Mutable", _ => true);
 
                 public static Spec<Order> Settable { get; set; } =
-                    Spec.Define<Order>("order.settable", "Settable", _ => true);
+                    Spec.For<Order>("order.settable", "Settable", _ => true);
 
                 public static Spec<Order> Generic<T>(T value) =>
-                    Spec.Define<Order>("order.generic", "Generic", _ => value != null);
+                    Spec.For<Order>("order.generic", "Generic", _ => value != null);
 
                 public static Spec<Order> WithOutput(out int value)
                 {
                     value = 1;
-                    return Spec.Define<Order>("order.output", "Output", _ => true);
+                    return Spec.For<Order>("order.output", "Output", _ => true);
                 }
             }
             """;
@@ -131,14 +131,14 @@ public sealed class GeneratorDiagnosticTests
             public static partial class FulfilmentRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
 
             [SpecificationSet<Order>]
             public static partial class RiskRules
             {
                 public static Spec<Order> Safe =>
-                    Spec.Define<Order>("order.safe", "Safe", _ => true);
+                    Spec.For<Order>("order.safe", "Safe", _ => true);
             }
             """;
 
@@ -164,14 +164,14 @@ public sealed class GeneratorDiagnosticTests
             public static partial class FulfilmentRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
 
             [SpecificationSet<Order>(GenerateSearch = true)]
             public static partial class RiskRules
             {
                 public static Spec<Order> Safe =>
-                    Spec.Define<Order>("order.safe", "Safe", _ => true);
+                    Spec.For<Order>("order.safe", "Safe", _ => true);
             }
             """;
 
@@ -192,14 +192,14 @@ public sealed class GeneratorDiagnosticTests
             public static partial class FulfilmentRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
 
             [SpecificationSet<Order>(GenerateSearch = false)]
             public static partial class RiskRules
             {
                 public static Spec<Order> Safe =>
-                    Spec.Define<Order>("order.safe", "Safe", _ => true);
+                    Spec.For<Order>("order.safe", "Safe", _ => true);
             }
             """;
 
@@ -223,7 +223,7 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
             """;
 
@@ -255,7 +255,7 @@ public sealed class GeneratorDiagnosticTests
                 }
 
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
             """;
 
@@ -298,7 +298,7 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
             """;
 
@@ -321,7 +321,7 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
             """;
 
@@ -345,7 +345,7 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Rule =>
-                    Spec.Define<Order>("order.rule", "Rule", _ => true);
+                    Spec.For<Order>("order.rule", "Rule", _ => true);
             }
 
             public static class Searches
@@ -386,7 +386,7 @@ public sealed class GeneratorDiagnosticTests
             public static partial class OrderRules
             {
                 public static Spec<Order> Ready =>
-                    Spec.Define<Order>("order.ready", "Ready", _ => true);
+                    Spec.For<Order>("order.ready", "Ready", _ => true);
             }
 
             public static class Searches
@@ -430,7 +430,7 @@ public sealed class GeneratorDiagnosticTests
                 public new static Spec<Order> ToString => Rule("ToString");
 
                 private static Spec<Order> Rule(string name) =>
-                    Spec.Define<Order>($"order.{name}", name, _ => true);
+                    Spec.For<Order>($"order.{name}", name, _ => true);
             }
 
             public static class Searches
@@ -475,7 +475,7 @@ public sealed class GeneratorDiagnosticTests
                 public static Spec<Order> ToString(string format) => Rule(format);
 
                 private static Spec<Order> Rule(string name) =>
-                    Spec.Define<Order>($"order.{name}", name, _ => true);
+                    Spec.For<Order>($"order.{name}", name, _ => true);
             }
             """;
 
@@ -499,7 +499,7 @@ public sealed class GeneratorDiagnosticTests
                     Rule("ReferenceEquals");
 
                 private static Spec<Order> Rule(string name) =>
-                    Spec.Define<Order>($"order.{name}", name, _ => true);
+                    Spec.For<Order>($"order.{name}", name, _ => true);
             }
             """;
 

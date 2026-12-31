@@ -44,12 +44,12 @@ typed predicate, and takes its human name from the property that declares it:
 public static partial class QuickStartRules
 {
     public static Spec<QuickStartOrder> Paid =>
-        Spec.Define<QuickStartOrder>(
+        Spec.For<QuickStartOrder>(
             "order.paid",
             order => order.Paid);
 
     public static Spec<QuickStartOrder> Priority =>
-        Spec.Define<QuickStartOrder>(
+        Spec.For<QuickStartOrder>(
             "order.priority",
             order => order.Priority);
 }

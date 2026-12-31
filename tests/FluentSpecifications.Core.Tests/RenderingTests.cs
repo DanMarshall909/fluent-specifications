@@ -10,7 +10,7 @@ public sealed class RenderingTests
     public void Leaf_renders_its_domain_name_without_expression_values()
     {
         var minimum = 100m;
-        var valuable = Spec.Define<Order>(
+        var valuable = Spec.For<Order>(
             "order.valuable",
             "Worth at least",
             order => order.Total >= minimum);
@@ -70,7 +70,7 @@ public sealed class RenderingTests
         string id,
         string name,
         Expression<Func<Order, bool>> predicate) =>
-        Spec.Define($"order.{id}", name, predicate);
+        Spec.For($"order.{id}", name, predicate);
 
     private sealed record Order(
         bool Paid = false,
