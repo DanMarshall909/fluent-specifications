@@ -46,8 +46,12 @@ public static Spec<Order> CanShip =>
 
 ## What one definition buys
 
-- **The check and the query cannot disagree.** The same rule evaluates an object
-  in memory and filters rows in a database.
+- **The check and the query share one definition.** The same rule evaluates an
+  object in memory and filters rows in a database, so the two cannot drift apart
+  the way copies do. A database can still compare nulls and text differently
+  from .NET; the EF Core guide covers
+  [null semantics](/docs/ef-core/#null-semantics-can-diverge) and
+  [collations](/docs/ef-core/#strings-belong-to-the-database-collation).
 - **The rule has a name the business recognizes.** `CanShip` reads the way a
   product owner says it. The conditions behind the name can change without a
   change at any call site.
