@@ -8,10 +8,11 @@ import test from 'node:test';
 
 const root = process.cwd();
 const publisher = join(root, 'eng', 'Publish-PackageSuite.sh');
-const version = '3.0.1';
-const previousVersion = '3.0.0';
-const starterBefore = ['1.0.0', '1.1.0', '2.0.0', previousVersion];
-const extensionsBefore = ['2.0.0', previousVersion];
+const version = '3.1.0';
+const previousVersion = '3.0.1';
+const frameworks = ['net10.0', 'net11.0'];
+const starterBefore = ['1.0.0', '1.1.0', '2.0.0', '3.0.0', previousVersion];
+const extensionsBefore = ['2.0.0', '3.0.0', previousVersion];
 const starter = 'DanMarshall.FluentSpecifications';
 const extensions = [
   `${starter}.Repositories`,
@@ -81,9 +82,11 @@ function nupkg(id, {
   commit = 'local',
   files = {},
 } = {}) {
-  const dependencies = id === starter
-    ? '<group targetFramework="net11.0" />'
-    : `<group targetFramework="net11.0"><dependency id="${starter}" version="${dependencyVersion}" exclude="${dependencyExclude}" /></group>`;
+  const dependencies = frameworks
+    .map((framework) => id === starter
+      ? `<group targetFramework="${framework}" />`
+      : `<group targetFramework="${framework}"><dependency id="${starter}" version="${dependencyVersion}" exclude="${dependencyExclude}" /></group>`)
+    .join('');
   return zip({
     [`${id}.nuspec`]: `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
@@ -94,7 +97,7 @@ function nupkg(id, {
     <dependencies>${dependencies}</dependencies>
   </metadata>
 </package>`,
-    'lib/net11.0/Library.dll': 'binary',
+    ...Object.fromEntries(frameworks.map((framework) => [`lib/${framework}/Library.dll`, 'binary'])),
     'README.md': 'readme',
     ...files,
   });
@@ -276,7 +279,7 @@ for (const [name, versions] of [
 }
 
 for (const [difference, id, options] of [
-  ['file list', starter, { files: { 'lib/net11.0/Extra.dll': 'binary' } }],
+  ['file list', starter, { files: { [`lib/${frameworks[0]}/Extra.dll`]: 'binary' } }],
   ['dependency version', extensions[0], { dependencyVersion: '1.9.0' }],
   ['dependency asset filter', extensions[0], { dependencyExclude: 'Analyzers' }],
 ]) {

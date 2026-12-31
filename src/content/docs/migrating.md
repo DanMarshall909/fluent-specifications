@@ -11,8 +11,10 @@ section: Reference
 shapes, node paths, translation error codes, and serialized results are the
 same as in 2.0, so nothing stored or sent to a client changes.
 
-The requirements are also the same: `net11.0`, C# 15, and EF Core 11 for the EF
-Core package. Upgrade every package to 3.0.0 together.
+3.0.0 and 3.0.1 have the same requirements as 2.0: `net11.0`, C# 15, and EF
+Core 11 for the EF Core package. From 3.1.0 every package also has a `net10.0`
+build, which needs C# 14 and, for the EF Core package, EF Core 10. Upgrade every
+package to the same version together.
 
 ### Breaking changes
 
@@ -104,11 +106,12 @@ public static IServiceCollection AddTenantData(
 ### Requirements
 
 2.0.0 targets `net11.0` only and is built with C# 15. The EF Core package
-requires EF Core 11. Projects on .NET 10 should stay on 1.1.0 of
-`DanMarshall.FluentSpecifications`.
+requires EF Core 11. Releases up to 3.0.1 keep those requirements. From 3.1.0
+every package also has a `net10.0` build, so a project on .NET 10 can move
+straight from 1.1.0 to 3.1.0 or later and apply the changes on this page.
 
 The Repositories, Expressions, and EntityFrameworkCore packages are first published
-at 2.0.0 and require .NET 11, so there is no .NET 10 version of them. Rows below
+at 2.0.0, and have a .NET 10 build from 3.1.0. Rows below
 about the EF adapter matter only if you built it from source, for example as the
 unreleased development version 1.2.0. Keep all packages on the same version.
 
@@ -116,7 +119,7 @@ unreleased development version 1.2.0. Keep all packages on the same version.
 
 | Change | What to do |
 | --- | --- |
-| Packages contain only `net11.0` assets; EF Core 11 is required | Upgrade the application, or stay on 1.1.0 of the starter package |
+| 2.0.0 to 3.0.1 contain only `net11.0` assets and require EF Core 11 | Upgrade the application to .NET 11, or go to 3.1.0 or later, which also runs on .NET 10 with EF Core 10 |
 | A `spec.not` failure now has causes | Code that expects an empty list must read or ignore them |
 | `RuleFailureKind` gains `Matched` | Handle it in exhaustive switches |
 | `a.Or.b.Or.c` reports one `spec.or` group with three causes | Do not rely on nested groups or their node paths |

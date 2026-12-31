@@ -2,7 +2,7 @@
 
 ## Project notes
 
-- The library targets C# 15 and .NET 11 only; the source generator targets netstandard2.0.
+- The library targets .NET 10 and .NET 11 with C# 14, so C# 15 features are unavailable; the source generator targets netstandard2.0.
 - The documentation site is an Astro static site.
 - Documentation source lives in `src/content/docs/*.md`.
 - Astro builds the production site into `docs/`.
