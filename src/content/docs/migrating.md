@@ -1,11 +1,87 @@
 ---
-title: Migrating from 1.x to 2.0
-description: Move to .NET 11 and account for the changes in failure shapes, translation errors, serialized results, and repository behaviour in version 2.0.
+title: Migrating
+description: Move from 2.x to 3.0 by renaming negation and rule definitions, and from 1.x to 2.0 by moving to .NET 11 and accounting for changed failure shapes and repository behaviour.
 order: 10
 section: Reference
 ---
 
-## EF Core with query filters: add one line
+## Migrating from 2.x to 3.0
+
+3.0.0 changes how rules are written, not what they do. Rule IDs, failure
+shapes, node paths, translation error codes, and serialized results are the
+same as in 2.0, so nothing stored or sent to a client changes.
+
+The requirements are also the same: `net11.0`, C# 15, and EF Core 11 for the EF
+Core package. Upgrade every package to 3.0.0 together.
+
+### Breaking changes
+
+| Change | What to do |
+| --- | --- |
+| `AndNot` and `OrNot` are removed from `Spec<T>` and from searches | Write `And.Not` and `Or.Not`: `Paid.AndNot(Suspended)` becomes `Paid.And.Not(Suspended)`, and the generated `Paid.AndNot.Suspended` becomes `Paid.And.Not.Suspended` |
+| `Spec.Define` is renamed `Spec.For` | Replace `Spec.Define` with `Spec.For`; the arguments are unchanged |
+| `SearchField.Define` is renamed `SearchField.For` | Replace `SearchField.Define` with `SearchField.For`; the arguments are unchanged |
+| `Spec<T>.Named` takes an optional name and a compiler-supplied `declaringMember` | Source compiles unchanged. Recompile any assembly built against 2.x, which otherwise fails with `MissingMethodException`. Passing `name: null` now infers the name instead of throwing |
+| The generator adds a nested `Ids` class to every catalog | Nothing, unless code inside a catalog refers to something else called `Ids`, which now means the nested class: qualify that reference. A catalog that declares its own `Ids` member is left alone |
+| The generator warns with `FSPEC008` when two catalogs in a project declare the same rule ID | Give each rule its own ID. A build that treats warnings as errors fails until you do, or until you suppress the warning where sharing is intended |
+
+The first three are a find-and-replace across the solution. Generated catalogs
+need no other change: the rule members they generate already follow `And.Not`
+and `Or.Not`.
+
+### Negation reads as separate words
+
+`Not` is now a member of the connector, so a chain keeps `And`, `Or`, and `Not`
+apart. The rule tree, the rendering, and the diagnostics are the ones `AndNot`
+and `OrNot` produced:
+
+```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.ReadyToShip"
+public static Spec<Order> ReadyToShip() =>
+    CanShip.And.HighPriority.And.Not.Suspended;
+```
+
+### Definitions can drop the name
+
+`Spec.For` and `Named` name a rule after the property or method that declares
+it, so a definition no longer has to repeat it. Definitions that pass a name
+keep it:
+
+```csharp symbol="P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.HasDeliveryAddress"
+public static Spec<Order> HasDeliveryAddress =>
+    Spec.For<Order>(
+        "order.has-delivery-address",
+        order => order.HasDeliveryAddress);
+```
+
+```csharp symbol="P:FluentSpecifications.Examples.OrderFulfilment.OrderRules.CanShip"
+[Expose]
+public static Spec<Order> CanShip =>
+    Paid
+        .And(HasDeliveryAddress)
+        .And.Not(Suspended)
+        .Named(
+            "order.can-ship",
+            failure: "The order is not ready to ship.");
+```
+
+The ID stays explicit, so renaming a member renames the rule without changing
+its ID. [Defining rules](/docs/defining-rules/) has the details.
+
+### Also in 3.0
+
+These need no change to existing code:
+
+- Each catalog has generated constants for its rule IDs, such as
+  `OrderRules.Ids.Paid`, so tests and client mappings stop repeating the string.
+- A rule read directly from its catalog, such as `OrderRules.Paid.Matches(order)`,
+  is no longer compiled on every access. Rules whose predicates differ only in
+  the values they captured share one compiled form.
+- `Matches` and `Check` evaluate a chain of any depth. A chain of 100,000 rules
+  built with `Spec.AllOf` used to overflow the stack.
+
+## Migrating from 1.x to 2.0
+
+### EF Core with query filters: add one line
 
 If you use the EF Core package and any entity has a global query filter, register the
 query filter guard, or the repository refuses every rule with
@@ -25,7 +101,7 @@ public static IServiceCollection AddTenantData(
 
 [The EF Core guide](/docs/ef-core/#global-filters-still-apply) says what it guarantees.
 
-## Requirements
+### Requirements
 
 2.0.0 targets `net11.0` only and is built with C# 15. The EF Core package
 requires EF Core 11. Projects on .NET 10 should stay on 1.1.0 of
@@ -36,7 +112,7 @@ at 2.0.0 and require .NET 11, so there is no .NET 10 version of them. Rows below
 about the EF adapter matter only if you built it from source, for example as the
 unreleased development version 1.2.0. Keep all packages on the same version.
 
-## Breaking changes
+### Breaking changes
 
 | Change | What to do |
 | --- | --- |
@@ -57,7 +133,7 @@ unreleased development version 1.2.0. Keep all packages on the same version.
 The starter package, rule definitions, composition syntax, searches, and the
 `IReadRepository<T>` contract are unchanged.
 
-## Negation
+### Negation
 
 In 1.x the negation failure said only that some rule was expected not to match.
 In 2.0 it names the rule:
@@ -83,7 +159,7 @@ public void Failed_negation_identifies_the_negated_rule_as_its_cause()
 }
 ```
 
-## Evaluation errors
+### Evaluation errors
 
 ```csharp symbol="M:FluentSpecifications.Core.Tests.CheckResultSerializationTests.The_original_exception_stays_available_in_process_and_out_of_the_text"
 [Fact]
@@ -98,7 +174,7 @@ public void The_original_exception_stays_available_in_process_and_out_of_the_tex
 }
 ```
 
-## Scripts
+### Scripts
 
 Contributors: the release scripts are now bash, and the `.ps1` files forward to
 them. The parameters are unchanged. The wrappers need bash, which Git for

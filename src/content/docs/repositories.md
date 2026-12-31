@@ -20,7 +20,7 @@ The repository contract is a separate package from the starter. It is first
 published at 2.0.0 and requires .NET 11:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.Repositories --version 2.0.0
+dotnet add package DanMarshall.FluentSpecifications.Repositories --version 3.0.0
 ```
 
 `DanMarshall.FluentSpecifications.Repositories` depends only on

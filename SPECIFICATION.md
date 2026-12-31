@@ -2,7 +2,7 @@
 
 ## Library specification
 
-Status: Implemented through 2.0
+Status: Implemented through 3.0
 Date: 2026-12-30
 
 This document defines the required behaviour and intended public experience of
