@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -8 368 368" role="img" aria-label="Fluent Specifications">
+    <style>
+        g { stroke: #1E1F22; }
+        @media (prefers-color-scheme: dark) { g { stroke: #DFE1E5; } }
+    </style>
+    <g fill="none" stroke-width="64" stroke-linecap="round">
+        <path d="M236 32 H128 A96 96 0 0 0 32 128 V272 A48 48 0 0 0 80 320 H188 A48 48 0 0 0 188 224 H176 A48 48 0 0 1 176 128 H236" />
+    </g>
+    </g>
+</svg>
