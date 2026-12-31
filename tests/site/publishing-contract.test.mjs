@@ -8,10 +8,10 @@ import test from 'node:test';
 
 const root = process.cwd();
 const publisher = join(root, 'eng', 'Publish-PackageSuite.sh');
-const version = '3.0.0';
-const previousVersion = '2.0.0';
-const starterBefore = ['1.0.0', '1.1.0', previousVersion];
-const extensionsBefore = [previousVersion];
+const version = '3.0.1';
+const previousVersion = '3.0.0';
+const starterBefore = ['1.0.0', '1.1.0', '2.0.0', previousVersion];
+const extensionsBefore = ['2.0.0', previousVersion];
 const starter = 'DanMarshall.FluentSpecifications';
 const extensions = [
   `${starter}.Repositories`,

@@ -18,7 +18,7 @@ infrastructure package when using EF Core 11; it brings the starter, repository,
 and expression packages transitively:
 
 ```shell
-dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 3.0.0
+dotnet add package DanMarshall.FluentSpecifications.EntityFrameworkCore --version 3.0.1
 ```
 
 ### Register the query filter guard

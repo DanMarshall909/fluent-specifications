@@ -9,7 +9,7 @@ namespace FluentSpecifications.Packaging.Tests;
 
 public sealed class PackageContractTests
 {
-    private const string PackageVersion = "3.0.0";
+    private const string PackageVersion = "3.0.1";
     private const string CorePackageId = "DanMarshall.FluentSpecifications";
     private const string RepositoryPackageId =
         "DanMarshall.FluentSpecifications.Repositories";

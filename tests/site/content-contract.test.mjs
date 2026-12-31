@@ -248,7 +248,7 @@ test('NuGet publication uses the manually selected project version and trusted p
     const project = read(path);
 
     assert.match(project, /<IsPackable>true<\/IsPackable>/);
-    assert.match(project, /<Version>3\.0\.0<\/Version>/);
+    assert.match(project, /<Version>3\.0\.1<\/Version>/);
     assert.match(project, new RegExp(`<PackageId>${packageId.replaceAll('.', '\\.')}</PackageId>`));
   }
   assert.match(workflow, /-getProperty:PackageVersion/);

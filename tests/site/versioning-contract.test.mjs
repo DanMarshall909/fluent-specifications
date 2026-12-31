@@ -34,6 +34,7 @@ test('the version gate accepts each immediate semantic-version transition', () =
     { published: ['1.0.0', '1.1.0'], candidate: '2.0.0' },
     { published: ['1.0.0', '1.1.0', '2.0.0'], candidate: '3.0.0' },
     { published: ['2.0.0'], candidate: '3.0.0' },
+    { published: ['2.0.0', '3.0.0'], candidate: '3.0.1' },
   ]) {
     const result = runGate(example.candidate, example.published);
 
