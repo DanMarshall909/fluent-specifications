@@ -170,6 +170,60 @@ public sealed class CompiledPredicateTests
     }
 
     [Fact]
+    public void A_rule_with_two_constants_is_not_confused_with_an_earlier_rule_that_used_one_constant_twice()
+    {
+        var candidate = new Range(Low: 50m, High: 200m);
+        var bound = Expression.Constant(10m);
+        var oneConstantTwice = Spec.For(
+            "range.around-ten",
+            "Around ten",
+            Between<Range>(nameof(Range.Low), bound, nameof(Range.High), bound));
+        var twoConstants = Spec.For(
+            "range.one-to-hundred",
+            "One to hundred",
+            Between<Range>(nameof(Range.Low), Expression.Constant(1m), nameof(Range.High), Expression.Constant(100m)));
+
+        Assert.False(oneConstantTwice.Matches(candidate));
+
+        Assert.False(twoConstants.Matches(candidate));
+        Assert.True(twoConstants.Matches(new Range(Low: 0.5m, High: 150m)));
+    }
+
+    [Fact]
+    public void A_rule_that_uses_one_constant_twice_is_not_confused_with_an_earlier_rule_with_two_constants()
+    {
+        var candidate = new Span(Start: 5m, End: 20m);
+        var bound = Expression.Constant(10m);
+        var twoConstants = Spec.For(
+            "span.one-to-hundred",
+            "One to hundred",
+            Between<Span>(nameof(Span.Start), Expression.Constant(1m), nameof(Span.End), Expression.Constant(100m)));
+        var oneConstantTwice = Spec.For(
+            "span.around-ten",
+            "Around ten",
+            Between<Span>(nameof(Span.Start), bound, nameof(Span.End), bound));
+
+        Assert.False(twoConstants.Matches(candidate));
+
+        Assert.True(oneConstantTwice.Matches(candidate));
+        Assert.False(oneConstantTwice.Matches(new Span(Start: 11m, End: 20m)));
+    }
+
+    [Fact]
+    public void A_rule_that_compares_text_by_reference_keeps_its_own_instance()
+    {
+        var first = new string('a', 3);
+        var second = new string('a', 3);
+        var isFirst = Spec.For("label.is-first", "Is first", SameInstanceAs(first));
+        var isSecond = Spec.For("label.is-second", "Is second", SameInstanceAs(second));
+
+        Assert.True(isFirst.Matches(new Label(first)));
+
+        Assert.True(isSecond.Matches(new Label(second)));
+        Assert.False(isSecond.Matches(new Label(first)));
+    }
+
+    [Fact]
     public void A_rule_built_from_a_shape_that_is_not_reused_still_evaluates()
     {
         var order = Expression.Parameter(typeof(Order));
@@ -188,6 +242,31 @@ public sealed class CompiledPredicateTests
         var rule = Spec.For("order.paid", "Paid", predicate);
 
         Assert.Same(predicate, rule.Accept(new PredicateOfLeaf()));
+    }
+
+    // candidate => candidate.[lowMember] <= low && candidate.[highMember] >= high
+    private static Expression<Func<T, bool>> Between<T>(
+        string lowMember,
+        ConstantExpression low,
+        string highMember,
+        ConstantExpression high)
+    {
+        var candidate = Expression.Parameter(typeof(T));
+        return Expression.Lambda<Func<T, bool>>(
+            Expression.AndAlso(
+                Expression.LessThanOrEqual(Expression.Property(candidate, lowMember), low),
+                Expression.GreaterThanOrEqual(Expression.Property(candidate, highMember), high)),
+            candidate);
+    }
+
+    private static Expression<Func<Label, bool>> SameInstanceAs(string text)
+    {
+        var candidate = Expression.Parameter(typeof(Label));
+        return Expression.Lambda<Func<Label, bool>>(
+            Expression.ReferenceEqual(
+                Expression.Property(candidate, nameof(Label.Text)),
+                Expression.Constant(text)),
+            candidate);
     }
 
     private static Spec<Order> HasLineOver(Threshold threshold) =>
@@ -221,6 +300,15 @@ public sealed class CompiledPredicateTests
         public Expression<Func<Order, bool>>? VisitOr(Spec<Order> left, Spec<Order> right) => null;
 
         public Expression<Func<Order, bool>>? VisitNot(Spec<Order> child) => null;
+    }
+
+    private sealed record Range(decimal Low, decimal High);
+
+    private sealed record Span(decimal Start, decimal End);
+
+    private sealed class Label(string text)
+    {
+        public string Text { get; } = text;
     }
 
     private sealed record Threshold(int Quantity);
