@@ -590,6 +590,12 @@ values in its message by default.
 
 Generated domain properties use this same behaviour.
 
+A rule compiles its predicate on first evaluation. Reading a rule property
+directly builds a new rule each time, so the implementation MUST NOT compile
+again a predicate whose shape it has already compiled: predicates that differ
+only in the values they captured share one compiled form, and each rule still
+reads its own captured values when it is evaluated.
+
 `Matches` and `Check` MUST NOT be limited by the depth of the call stack: a
 chain of 100,000 rules built with `AllOf` or `AnyOf` MUST evaluate. `Matches`
 SHOULD NOT allocate when no rule throws.
