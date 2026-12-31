@@ -1,5 +1,6 @@
 ---
 import { Code } from 'astro:components';
+import InlineCode from '../components/InlineCode.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import snippets from '../generated/snippets.json';
 import { jetbrainsDarkTheme } from '../../tools/jetbrains-dark-theme.mjs';
@@ -63,7 +64,7 @@ const priorityShippingPage = snippets[heroSymbol];
         <p class="comparison-lead">
           EF Core is very good at running a query. It has no opinion about where
           a business rule lives, so the rule ends up as a lambda
-          in each <code>Where</code>, and again wherever one object must be checked.
+          in each <InlineCode code="Where" />, and again wherever one object must be checked.
           Fluent Specifications sits on top of EF Core and gives the rule one home.
         </p>
       </div>
@@ -71,29 +72,29 @@ const priorityShippingPage = snippets[heroSymbol];
         <thead>
           <tr>
             <td></td>
-            <th scope="col">LINQ on a <code>DbSet</code></th>
+            <th scope="col">LINQ on a <InlineCode code="DbSet" /></th>
             <th scope="col">A specification</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <th scope="row">Where the rule lives</th>
-            <td>In a lambda inside each <code>Where</code>, repeated wherever it is needed.</td>
-            <td>In one named rule, such as <code>CanShip</code>, that every caller uses.</td>
+            <td>In a lambda inside each <InlineCode code="Where" />, repeated wherever it is needed.</td>
+            <td>In one named rule, such as <InlineCode code="CanShip" />, that every caller uses.</td>
           </tr>
           <tr>
             <th scope="row">Checking one object</th>
             <td>A second copy of the condition, written for memory, that can drift from the query.</td>
-            <td>The same rule: <code>order.CanShip</code>.</td>
+            <td>The same rule: <InlineCode code="order.CanShip" />.</td>
           </tr>
           <tr>
             <th scope="row">Explaining a refusal</th>
             <td>A query returns rows or nothing. The reasons are written by hand.</td>
-            <td><code>Check</code> reports which named rules failed, as data that survives JSON.</td>
+            <td><InlineCode code="Check" /> reports which named rules failed, as data that survives JSON.</td>
           </tr>
           <tr>
             <th scope="row">What application code can do</th>
-            <td>Anything <code>IQueryable</code> allows, including <code>IgnoreQueryFilters</code>.</td>
+            <td>Anything <InlineCode code="IQueryable" /> allows, including <InlineCode code="IgnoreQueryFilters" />.</td>
             <td>Pass a rule or a search and receive materialized results. A rule that would switch off a global filter is refused.</td>
           </tr>
           <tr>
@@ -120,7 +121,7 @@ const priorityShippingPage = snippets[heroSymbol];
         <article>
           <span class="principle-number">01</span>
           <h3>Domain-first syntax</h3>
-          <p><code>CanShip.And.HighPriority</code> says what the rule means without ceremony or overloaded Boolean operators.</p>
+          <p><InlineCode code="CanShip.And.HighPriority" /> says what the rule means without ceremony or overloaded Boolean operators.</p>
         </article>
         <article>
           <span class="principle-number">02</span>
@@ -145,7 +146,7 @@ const priorityShippingPage = snippets[heroSymbol];
       <div class="boundary-copy">
         <p>
           A specification stays Boolean. A separate immutable search can add
-          sorting and paging without leaking EF, <code>DbSet</code>, or <code>IQueryable</code>. The
+          sorting and paging without leaking EF, <InlineCode code="DbSet" />, or <InlineCode code="IQueryable" />. The
           EF adapter refuses to run a query in which a rule has switched off
           global query filters, and an in-memory repository serves fast tests.
         </p>

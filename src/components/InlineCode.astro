@@ -1,0 +1,11 @@
+---
+import { highlightInline, inlineCodeClass } from '../../tools/inline-code-highlighter.mjs';
+
+interface Props {
+  code: string;
+}
+
+const tokens = highlightInline(Astro.props.code);
+---
+
+<code class={inlineCodeClass}>{tokens.map((token) => <span style={`color:${token.color}`}>{token.content}</span>)}</code>
