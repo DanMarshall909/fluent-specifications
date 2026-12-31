@@ -18,6 +18,18 @@ public sealed class PackageContractTests
     private const string EntityFrameworkPackageId =
         "DanMarshall.FluentSpecifications.EntityFrameworkCore";
 
+    private const string EntityFrameworkDependencyId =
+        "Microsoft.EntityFrameworkCore.Relational";
+
+    private static readonly SupportedFramework[] Frameworks =
+    [
+        new("net10.0", EntityFrameworkVersion: "10.0.11", LanguageVersion: "14.0"),
+        new("net11.0", EntityFrameworkVersion: "11.0.1", LanguageVersion: "15.0")
+    ];
+
+    public static TheoryData<string> FrameworkMonikers =>
+        new(Frameworks.Select(framework => framework.Moniker));
+
     private static readonly PackageExpectation[] Expectations =
     [
         new(CorePackageId, "FluentSpecifications.Core", []),
@@ -36,7 +48,7 @@ public sealed class PackageContractTests
                 CorePackageId,
                 RepositoryPackageId,
                 ExpressionPackageId,
-                "Microsoft.EntityFrameworkCore.Relational"
+                EntityFrameworkDependencyId
             ])
     ];
 
@@ -73,7 +85,9 @@ public sealed class PackageContractTests
     {
         var artifact = Packages.Value[CorePackageId];
 
-        Assert.Empty(Dependencies(artifact.Manifest));
+        Assert.All(
+            Frameworks,
+            framework => Assert.Empty(Dependencies(artifact.Manifest, framework)));
         Assert.DoesNotContain(
             artifact.Entries,
             entry => entry.StartsWith("lib/", StringComparison.OrdinalIgnoreCase)
@@ -85,33 +99,47 @@ public sealed class PackageContractTests
     }
 
     [Fact]
-    public void Extension_dependencies_preserve_the_provider_boundary()
+    public void Extension_dependencies_preserve_the_provider_boundary_on_every_framework()
+    {
+        foreach (var framework in Frameworks)
+        {
+            foreach (var expectation in Expectations)
+            {
+                var dependencies = Dependencies(
+                    Packages.Value[expectation.PackageId].Manifest,
+                    framework);
+
+                Assert.Equal(
+                    expectation.Dependencies.Order(StringComparer.Ordinal),
+                    dependencies.Keys.Order(StringComparer.Ordinal));
+                foreach (var dependency in expectation.Dependencies)
+                {
+                    var expectedVersion = dependency == EntityFrameworkDependencyId
+                        ? framework.EntityFrameworkVersion
+                        : PackageVersion;
+                    Assert.Equal(expectedVersion, dependencies[dependency]);
+                }
+            }
+
+            Assert.DoesNotContain(
+                Dependencies(Packages.Value[RepositoryPackageId].Manifest, framework).Keys,
+                dependency => dependency.Contains(
+                    "EntityFrameworkCore",
+                    StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public void Every_package_declares_exactly_the_supported_frameworks()
     {
         foreach (var expectation in Expectations)
         {
-            var dependencies = Dependencies(Packages.Value[expectation.PackageId].Manifest);
-
             Assert.Equal(
-                expectation.Dependencies.Order(StringComparer.Ordinal),
-                dependencies.Keys.Order(StringComparer.Ordinal));
-            foreach (var dependency in expectation.Dependencies)
-            {
-                var expectedVersion = dependency.StartsWith(
-                    "DanMarshall.",
-                    StringComparison.Ordinal)
-                    ? PackageVersion
-                    : "11.0.1";
-                Assert.Equal(expectedVersion, dependencies[dependency]);
-            }
+                Frameworks.Select(framework => framework.Moniker),
+                DependencyGroups(Packages.Value[expectation.PackageId].Manifest)
+                    .Select(TargetFrameworkOf)
+                    .Order(StringComparer.Ordinal));
         }
-
-        var repositoryDependencies = Dependencies(
-            Packages.Value[RepositoryPackageId].Manifest);
-        Assert.DoesNotContain(
-            repositoryDependencies.Keys,
-            dependency => dependency.Contains(
-                "EntityFrameworkCore",
-                StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -121,12 +149,16 @@ public sealed class PackageContractTests
         {
             var artifact = Packages.Value[expectation.PackageId];
 
-            Assert.Contains(
-                $"lib/net11.0/{expectation.AssemblyName}.dll",
-                artifact.Entries);
-            Assert.Contains(
-                $"lib/net11.0/{expectation.AssemblyName}.xml",
-                artifact.Entries);
+            foreach (var framework in Frameworks)
+            {
+                Assert.Contains(
+                    $"lib/{framework.Moniker}/{expectation.AssemblyName}.dll",
+                    artifact.Entries);
+                Assert.Contains(
+                    $"lib/{framework.Moniker}/{expectation.AssemblyName}.xml",
+                    artifact.Entries);
+            }
+
             Assert.Contains("README.md", artifact.Entries);
             Assert.True(
                 File.Exists(artifact.SymbolPath),
@@ -153,12 +185,16 @@ public sealed class PackageContractTests
         Assert.Contains("influences, not compatibility targets", readme, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Installed_package_suite_compiles_generated_repository_and_ef_syntax()
+    [Theory]
+    [MemberData(nameof(FrameworkMonikers))]
+    public void Installed_package_suite_compiles_generated_repository_and_ef_syntax(string moniker)
     {
+        var framework = Frameworks.Single(candidate => candidate.Moniker == moniker);
         var suite = Packages.Value;
-        var consumerRoot = Path.Combine(suite.WorkingDirectory, "consumer");
-        var externalFeed = Path.Combine(suite.WorkingDirectory, "restored-dependencies");
+        var consumerRoot = Path.Combine(suite.WorkingDirectory, $"consumer-{framework.Moniker}");
+        var externalFeed = Path.Combine(
+            suite.WorkingDirectory,
+            $"restored-dependencies-{framework.Moniker}");
         Directory.CreateDirectory(consumerRoot);
         CopyRestoredDependencies(suite.RepositoryRoot, externalFeed);
 
@@ -190,8 +226,8 @@ public sealed class PackageContractTests
             $$"""
               <Project Sdk="Microsoft.NET.Sdk">
                 <PropertyGroup>
-                  <TargetFramework>net11.0</TargetFramework>
-                  <LangVersion>15.0</LangVersion>
+                  <TargetFramework>{{framework.Moniker}}</TargetFramework>
+                  <LangVersion>{{framework.LanguageVersion}}</LangVersion>
                   <Nullable>enable</Nullable>
                   <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                   <NuGetAudit>false</NuGetAudit>
@@ -329,9 +365,13 @@ public sealed class PackageContractTests
                 .ToHashSet(StringComparer.Ordinal));
     }
 
-    private static IReadOnlyDictionary<string, string> Dependencies(XDocument manifest) =>
-        manifest
-            .Descendants()
+    private static IReadOnlyDictionary<string, string> Dependencies(
+        XDocument manifest,
+        SupportedFramework framework) =>
+        Assert.Single(
+                DependencyGroups(manifest),
+                group => TargetFrameworkOf(group) == framework.Moniker)
+            .Elements()
             .Where(element => element.Name.LocalName == "dependency")
             .ToDictionary(
                 element => element.Attribute("id")?.Value
@@ -339,6 +379,16 @@ public sealed class PackageContractTests
                 element => element.Attribute("version")?.Value
                     ?? throw new InvalidDataException("A dependency has no version."),
                 StringComparer.Ordinal);
+
+    private static IEnumerable<XElement> DependencyGroups(XDocument manifest) =>
+        manifest
+            .Descendants()
+            .Where(element => element.Name.LocalName == "group"
+                && element.Parent?.Name.LocalName == "dependencies");
+
+    private static string TargetFrameworkOf(XElement group) =>
+        group.Attribute("targetFramework")?.Value
+            ?? throw new InvalidDataException("A dependency group names no framework.");
 
     private static string MetadataValue(XDocument manifest, string elementName) =>
         Assert.Single(
@@ -443,6 +493,11 @@ public sealed class PackageContractTests
                 + standardOutput.Result
                 + standardError.Result);
     }
+
+    private sealed record SupportedFramework(
+        string Moniker,
+        string EntityFrameworkVersion,
+        string LanguageVersion);
 
     private sealed record PackageExpectation(
         string PackageId,
