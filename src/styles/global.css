@@ -109,16 +109,9 @@ button:focus-visible {
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   width: 2rem;
   height: 2rem;
-  place-items: center;
-  border-radius: 0.55rem;
-  background: var(--accent-fill);
-  color: white;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  letter-spacing: -0.08em;
 }
 
 .primary-nav {
