@@ -72,6 +72,35 @@ public static CheckResult ExplainWhyShippingIsBlocked(Order order) =>
     CanShip.Check(order);
 ```
 
+## Why not just use EF Core?
+
+Fluent Specifications does not replace EF Core. The EF Core package runs every
+query through it. The question is where the rule lives.
+
+With LINQ on a `DbSet`, a rule is a lambda inside a `Where`. That is a good way
+to run a query and a poor home for a rule:
+
+- **The lambda has no name.** The next query that needs the rule repeats the
+  condition, and the two copies drift.
+- **It filters rows but does not check an object.** Deciding whether one order
+  can ship needs the condition again, written for memory.
+- **It cannot explain itself.** A query returns rows or nothing. The reasons for
+  a refusal have to be written by hand, in a third place.
+- **`IQueryable` gives application code everything.** Any caller can add an
+  include, a projection, or `IgnoreQueryFilters`, so tenant and soft-delete
+  filters depend on every caller being careful.
+- **A rule that cannot become SQL fails late.** EF Core throws when the query
+  runs, with a message about an expression and not about a rule.
+
+A specification answers each point. The rule has one name and one definition.
+The same rule checks an object and filters rows. `Check` reports which named
+rules failed. The repository accepts a rule or a search and returns materialized
+results, and [refuses a rule that would switch off a global filter](/docs/ef-core/#global-filters-still-apply).
+A rule that cannot be translated is reported by its ID before any command runs.
+
+Projection, includes, tracking, and raw SQL stay in infrastructure, written
+with EF Core as before.
+
 ## Why the pattern has a reputation for ceremony
 
 Traditional implementations ask for a class per rule and expression plumbing in

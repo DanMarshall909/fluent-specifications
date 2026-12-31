@@ -283,8 +283,67 @@ h3 {
 }
 
 .principles-section,
+.comparison-section,
 .boundary-section {
   padding: clamp(4rem, 8vw, 7rem) 0;
+}
+
+.comparison-section {
+  border-bottom: 1px solid var(--line);
+}
+
+.comparison-lead {
+  margin: 1.2rem 0 0;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+
+.comparison-table {
+  width: 100%;
+  margin-top: 3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  border-spacing: 0;
+  background: var(--paper-raised);
+  overflow: hidden;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 1rem 1.2rem;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.comparison-table thead th,
+.comparison-table thead td {
+  border-top: 0;
+  background: var(--accent-soft);
+}
+
+.comparison-table tbody th {
+  width: 22%;
+  font-weight: 700;
+}
+
+.comparison-table tbody td {
+  color: var(--ink-soft);
+}
+
+.comparison-table tbody td:last-child {
+  color: var(--ink);
+}
+
+.comparison-table code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.comparison-note {
+  margin: 1.5rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
 }
 
 .lineage-section {
@@ -619,6 +678,43 @@ h3 {
   .principle-grid,
   .docs-grid {
     grid-template-columns: 1fr;
+  }
+
+  .comparison-table,
+  .comparison-table tbody,
+  .comparison-table tr,
+  .comparison-table th,
+  .comparison-table td {
+    display: block;
+    width: auto;
+  }
+
+  .comparison-table thead {
+    display: none;
+  }
+
+  .comparison-table tbody th {
+    width: auto;
+    padding-bottom: 0;
+  }
+
+  .comparison-table tbody td {
+    border-top: 0;
+    padding-block: 0.5rem;
+  }
+
+  .comparison-table tbody td:nth-child(2)::before {
+    content: "LINQ on a DbSet: ";
+    font-weight: 700;
+  }
+
+  .comparison-table tbody td:last-child::before {
+    content: "A specification: ";
+    font-weight: 700;
+  }
+
+  .comparison-table tbody td:last-child {
+    padding-bottom: 1rem;
   }
 
   .hero {
