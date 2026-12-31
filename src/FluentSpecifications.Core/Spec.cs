@@ -240,23 +240,22 @@ internal sealed record NamedNode<T>(RuleDescriptor Metadata, SpecNode<T> Child)
 
 internal sealed record LeafNode<T> : SpecNode<T>
 {
-    private readonly Lazy<Func<T, bool>> _compiled;
+    // Compiled on first use. Two threads may both compile it, and either result will do.
+    private Func<T, bool>? _compiled;
 
     public LeafNode(RuleDescriptor metadata, Expression<Func<T, bool>> predicate)
         : base(NodeKind.Leaf)
     {
         Metadata = metadata;
         Predicate = predicate;
-        _compiled = new Lazy<Func<T, bool>>(
-            predicate.Compile,
-            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public RuleDescriptor Metadata { get; }
 
     public Expression<Func<T, bool>> Predicate { get; }
 
-    public bool Matches(T candidate) => _compiled.Value(candidate);
+    public bool Matches(T candidate) =>
+        (_compiled ??= PredicateCompiler.Compile(Predicate))(candidate);
 }
 
 internal sealed record AndNode<T>(SpecNode<T> Left, SpecNode<T> Right)
