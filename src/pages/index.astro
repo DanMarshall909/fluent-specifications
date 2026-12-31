@@ -54,6 +54,61 @@ const priorityShippingPage = snippets[heroSymbol];
     </div>
   </section>
 
+  <section class="comparison-section">
+    <div class="site-shell">
+      <div class="section-heading">
+        <p class="eyebrow">Why not just LINQ on a DbSet?</p>
+        <h2>Keep EF Core. Stop writing the rule twice.</h2>
+        <p class="comparison-lead">
+          EF Core is very good at running a query. It has no opinion about where
+          a business rule lives, so the rule ends up as a lambda
+          in each <code>Where</code>, and again wherever one object must be checked.
+          Fluent Specifications sits on top of EF Core and gives the rule one home.
+        </p>
+      </div>
+      <table class="comparison-table">
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">LINQ on a <code>DbSet</code></th>
+            <th scope="col">A specification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Where the rule lives</th>
+            <td>In a lambda inside each <code>Where</code>, repeated wherever it is needed.</td>
+            <td>In one named rule, such as <code>CanShip</code>, that every caller uses.</td>
+          </tr>
+          <tr>
+            <th scope="row">Checking one object</th>
+            <td>A second copy of the condition, written for memory, that can drift from the query.</td>
+            <td>The same rule: <code>order.CanShip</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row">Explaining a refusal</th>
+            <td>A query returns rows or nothing. The reasons are written by hand.</td>
+            <td><code>Check</code> reports which named rules failed, as data that survives JSON.</td>
+          </tr>
+          <tr>
+            <th scope="row">What application code can do</th>
+            <td>Anything <code>IQueryable</code> allows, including <code>IgnoreQueryFilters</code>.</td>
+            <td>Pass a rule or a search and receive materialized results. A rule that would switch off a global filter is refused.</td>
+          </tr>
+          <tr>
+            <th scope="row">A rule that cannot become SQL</th>
+            <td>An exception from EF Core when the query runs.</td>
+            <td>A structured error that names the rule, before any command runs.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="comparison-note">
+        A condition that is used once, in one query, is fine as plain LINQ.
+      </p>
+      <a class="text-link" href="/docs/why-specifications/#why-not-just-use-ef-core">Read the longer answer <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
   <section class="principles-section">
     <div class="site-shell">
       <div class="section-heading">
