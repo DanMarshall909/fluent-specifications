@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace FluentSpecifications;
 
@@ -235,8 +236,28 @@ internal sealed record NotNode<T>(SpecNode<T> Child) : SpecNode<T>;
 
 internal static class SpecEvaluator
 {
-    public static bool Matches<T>(SpecNode<T> node, T candidate) =>
-        Matches(node, candidate, "$");
+    private const string RootPath = "$";
+    private const string PathSeparator = ".";
+    private const string LeftStep = "left";
+    private const string RightStep = "right";
+    private const string NamedStep = "rule";
+    private const string NegatedStep = "not";
+
+    public static bool Matches<T>(SpecNode<T> node, T candidate)
+    {
+        try
+        {
+            return MatchesNode(node, candidate);
+        }
+        catch (LeafEvaluationFailure failure)
+        {
+            throw new SpecificationEvaluationException(
+                failure.Rule.Id,
+                failure.Rule.Name,
+                failure.NodePath(),
+                failure.InnerException!);
+        }
+    }
 
     public static CheckResult Check<T>(
         SpecNode<T> node,
@@ -244,27 +265,43 @@ internal static class SpecEvaluator
         CheckOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var result = CheckNode(node, candidate, options.Mode, "$", explainMatch: false);
+        var result = CheckNode(node, candidate, options.Mode, RootPath, explainMatch: false);
         return new CheckResult(result.Outcome, result.Failures, result.Errors, result.IsComplete);
     }
 
-    private static bool Matches<T>(SpecNode<T> node, T candidate, string nodePath) => node switch
+    // Matches is the hot path, so it does not track where it is in the tree. The
+    // path is only needed when a rule throws, and is rebuilt then by MatchesChild.
+    private static bool MatchesNode<T>(SpecNode<T> node, T candidate) => node switch
     {
         AlwaysNode<T> => true,
         NeverNode<T> => false,
-        LeafNode<T> leaf => MatchLeaf(leaf, candidate, nodePath),
-        NamedNode<T> named => Matches(named.Child, candidate, $"{nodePath}.rule"),
+        LeafNode<T> leaf => MatchLeaf(leaf, candidate),
+        NamedNode<T> named => MatchesChild(named.Child, candidate, NamedStep),
         AndNode<T> and =>
-            Matches(and.Left, candidate, $"{nodePath}.left") &&
-            Matches(and.Right, candidate, $"{nodePath}.right"),
+            MatchesChild(and.Left, candidate, LeftStep) &&
+            MatchesChild(and.Right, candidate, RightStep),
         OrNode<T> or =>
-            Matches(or.Left, candidate, $"{nodePath}.left") ||
-            Matches(or.Right, candidate, $"{nodePath}.right"),
-        NotNode<T> not => !Matches(not.Child, candidate, $"{nodePath}.not"),
+            MatchesChild(or.Left, candidate, LeftStep) ||
+            MatchesChild(or.Right, candidate, RightStep),
+        NotNode<T> not => !MatchesChild(not.Child, candidate, NegatedStep),
         _ => throw new UnreachableException($"Unknown specification node: {node.GetType().Name}.")
     };
 
-    private static bool MatchLeaf<T>(LeafNode<T> leaf, T candidate, string nodePath)
+    // The filter never handles the failure. It runs while the failure passes this
+    // frame, innermost first, which records the step without unwinding the stack.
+    private static bool MatchesChild<T>(SpecNode<T> child, T candidate, string step)
+    {
+        try
+        {
+            return MatchesNode(child, candidate);
+        }
+        catch (LeafEvaluationFailure failure) when (failure.PassesThrough(step))
+        {
+            throw;
+        }
+    }
+
+    private static bool MatchLeaf<T>(LeafNode<T> leaf, T candidate)
     {
         try
         {
@@ -272,11 +309,36 @@ internal static class SpecEvaluator
         }
         catch (Exception exception)
         {
-            throw new SpecificationEvaluationException(
-                leaf.Metadata.Id,
-                leaf.Metadata.Name,
-                nodePath,
-                exception);
+            throw new LeafEvaluationFailure(leaf.Metadata, exception);
+        }
+    }
+
+    /// <summary>
+    /// Carries a broken rule up to the root of the evaluation, collecting the steps
+    /// that lead to it on the way.
+    /// </summary>
+    private sealed class LeafEvaluationFailure(RuleDescriptor rule, Exception cause)
+        : Exception(null, cause)
+    {
+        private readonly List<string> _stepsFromLeaf = [];
+
+        public RuleDescriptor Rule { get; } = rule;
+
+        public bool PassesThrough(string step)
+        {
+            _stepsFromLeaf.Add(step);
+            return false;
+        }
+
+        public string NodePath()
+        {
+            var path = new StringBuilder(RootPath);
+            for (var index = _stepsFromLeaf.Count - 1; index >= 0; index--)
+            {
+                path.Append(PathSeparator).Append(_stepsFromLeaf[index]);
+            }
+
+            return path.ToString();
         }
     }
 
@@ -335,7 +397,7 @@ internal static class SpecEvaluator
         string nodePath,
         bool explainMatch)
     {
-        var child = CheckNode(named.Child, candidate, mode, $"{nodePath}.rule", explainMatch);
+        var child = CheckNode(named.Child, candidate, mode, $"{nodePath}{PathSeparator}{NamedStep}", explainMatch);
         return child.Outcome switch
         {
             CheckOutcome.Failed => new NodeCheck(
@@ -359,13 +421,13 @@ internal static class SpecEvaluator
         string nodePath,
         bool explainMatch)
     {
-        var left = CheckNode(and.Left, candidate, mode, $"{nodePath}.left", explainMatch);
+        var left = CheckNode(and.Left, candidate, mode, $"{nodePath}{PathSeparator}{LeftStep}", explainMatch);
         if (mode == DiagnosticMode.ShortCircuit && left.Outcome == CheckOutcome.Failed)
         {
             return left with { IsComplete = false };
         }
 
-        var right = CheckNode(and.Right, candidate, mode, $"{nodePath}.right", explainMatch);
+        var right = CheckNode(and.Right, candidate, mode, $"{nodePath}{PathSeparator}{RightStep}", explainMatch);
         var outcome = left.Outcome == CheckOutcome.Failed || right.Outcome == CheckOutcome.Failed
             ? CheckOutcome.Failed
             : left.Outcome == CheckOutcome.Error || right.Outcome == CheckOutcome.Error
@@ -391,13 +453,13 @@ internal static class SpecEvaluator
         string nodePath,
         bool explainMatch)
     {
-        var left = CheckNode(or.Left, candidate, mode, $"{nodePath}.left", explainMatch);
+        var left = CheckNode(or.Left, candidate, mode, $"{nodePath}{PathSeparator}{LeftStep}", explainMatch);
         if (mode == DiagnosticMode.ShortCircuit && left.Outcome == CheckOutcome.Passed)
         {
             return left with { IsComplete = false };
         }
 
-        var right = CheckNode(or.Right, candidate, mode, $"{nodePath}.right", explainMatch);
+        var right = CheckNode(or.Right, candidate, mode, $"{nodePath}{PathSeparator}{RightStep}", explainMatch);
         var outcome = left.Outcome == CheckOutcome.Passed || right.Outcome == CheckOutcome.Passed
             ? CheckOutcome.Passed
             : left.Outcome == CheckOutcome.Error || right.Outcome == CheckOutcome.Error
@@ -437,7 +499,7 @@ internal static class SpecEvaluator
         DiagnosticMode mode,
         string nodePath)
     {
-        var child = CheckNode(not.Child, candidate, mode, $"{nodePath}.not", explainMatch: true);
+        var child = CheckNode(not.Child, candidate, mode, $"{nodePath}{PathSeparator}{NegatedStep}", explainMatch: true);
         return child.Outcome switch
         {
             CheckOutcome.Passed => new NodeCheck(
