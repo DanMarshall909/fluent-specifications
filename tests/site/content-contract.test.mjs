@@ -7,6 +7,7 @@ import test from 'node:test';
 const root = process.cwd();
 const contentRoot = join(root, 'src', 'content', 'docs');
 const requiredPages = [
+  'why-specifications.md',
   'getting-started.md',
   'defining-rules.md',
   'composition.md',

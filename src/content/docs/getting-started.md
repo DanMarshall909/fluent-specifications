@@ -8,6 +8,9 @@ section: Start here
 Fluent Specifications is built around one idea: a business rule should be easy
 to name, combine, run, and explain without becoming a query object.
 
+New to the pattern? [Why specifications](/docs/why-specifications/) explains
+what it is and the problem it solves.
+
 ## Install
 
 Version 2.0 requires .NET 11 and C# 15. Install the .NET 11 SDK, open a terminal in the directory containing your
