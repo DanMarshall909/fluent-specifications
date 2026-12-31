@@ -56,15 +56,14 @@ test('C# examples render subtle generated parameter hints', () => {
   );
 });
 
-test('the homepage hero is the fluent search and shows generated page hints', () => {
+test('the homepage hero is the fluent search without paging', () => {
   const html = readFileSync(join(outputRoot, 'index.html'), 'utf8');
 
   const text = html.replace(/<[^>]+>/g, '');
 
   assert.match(text, /\.Matching\.CanShip\.And\.HighPriority/, 'the hero text must not depend on how the code theme splits tokens');
   assert.match(text, /\.Sorted\.By\.CreatedAt\.Desc/);
-  assert.match(html, /data-parameter-hint="number:"/);
-  assert.match(html, /data-parameter-hint="size:"/);
+  assert.doesNotMatch(text.slice(0, text.indexOf('Informed by')), /\.Page\(/, 'paging belongs in the guide, not the hero');
 });
 
 test('every generated page has production metadata and valid internal links', () => {

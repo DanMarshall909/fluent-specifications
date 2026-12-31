@@ -94,14 +94,15 @@ test('the agreed fluent search is the generated hero example', () => {
   const homepage = read('src/pages/index.astro');
   const gettingStarted = read('src/content/docs/getting-started.md');
   const shippingExamples = read('examples/OrderFulfilment/ShippingExamples.cs');
-  const heroSymbol = 'M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:priorityOrders';
+  const heroSymbol = 'M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShipping|local:priorityOrders';
 
   assert.match(homepage, new RegExp(heroSymbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(gettingStarted, /\.Matching\.CanShip\.And\.HighPriority/);
   assert.match(gettingStarted, /\.Sorted\.By\.CreatedAt\.Desc/);
   assert.match(gettingStarted, /\.Then\.By\.Id\.Asc/);
   assert.match(gettingStarted, /\.Page\(2\)\.OfSize\(50\)/);
-  assert.match(shippingExamples, /var priorityOrders = Order\.Search/);
+  assert.match(shippingExamples, /public static Search<Order> PriorityShipping\(\)/);
+  assert.match(shippingExamples, /public static PagedSearch<Order> PriorityShippingPage\(\)/);
 });
 
 test('the repository guide documents a provider-neutral materialized boundary', () => {
