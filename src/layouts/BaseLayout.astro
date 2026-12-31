@@ -15,6 +15,7 @@ const {
 const siteName = 'Fluent Specifications';
 const blogUrl = 'https://blog.danmarshall.dev';
 const logoPath = '/logo.svg';
+const faviconPath = '/favicon.svg';
 const themeColor = '#2b2d30';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
@@ -27,7 +28,7 @@ const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content={themeColor} />
-    <link rel="icon" type="image/svg+xml" href={logoPath} />
+    <link rel="icon" type="image/svg+xml" href={faviconPath} />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

@@ -78,8 +78,8 @@ search from the entity type. Search generation is opt-in: set
 `GenerateSearch = true` on the entity's `SpecificationSet<T>` catalog. The
 target entity then lets the generator infer both the rule and field catalogs:
 
-```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:request"
-var request = Order.Search
+```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.PriorityShippingPage|local:search"
+var search = Order.Search
     .Matching.CanShip.And.HighPriority
     .Sorted.By.CreatedAt.Desc
     .Then.By.Id.Asc

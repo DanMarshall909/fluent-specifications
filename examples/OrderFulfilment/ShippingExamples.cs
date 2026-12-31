@@ -16,13 +16,13 @@ public static class ShippingExamples
 
     public static PagedSearch<Order> PriorityShippingPage()
     {
-        var request = Order.Search
+        var search = Order.Search
             .Matching.CanShip.And.HighPriority
             .Sorted.By.CreatedAt.Desc
             .Then.By.Id.Asc
             .Page(2).OfSize(50);
 
-        return request;
+        return search;
     }
 
     public static bool ShouldDispatch(Order order)
