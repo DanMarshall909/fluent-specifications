@@ -18,7 +18,7 @@ is the contract for a zero-argument chain:
 [Fact]
 public void Zero_argument_rules_compose_without_parentheses()
 {
-    var rule = CanShip.And.HighPriority.AndNot.Suspended;
+    var rule = CanShip.And.HighPriority.And.Not.Suspended;
 
     Assert.True(rule.Matches(new Order(
         Paid: true,

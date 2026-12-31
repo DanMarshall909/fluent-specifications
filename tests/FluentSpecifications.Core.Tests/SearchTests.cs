@@ -49,7 +49,7 @@ public sealed class SearchTests
 
         var search = Search.Matching(Active)
             .And(highScore)
-            .OrNot(Spec.Never<Example>());
+            .Or.Not(Spec.Never<Example>());
 
         Assert.True(search.Specification.Matches(new Example(1, true, 12m)));
         Assert.False(

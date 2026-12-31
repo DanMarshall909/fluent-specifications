@@ -17,7 +17,7 @@ public sealed class ExpressionSpecTranslatorTests
         var suspended = Rule("suspended", order => order.Suspended);
         var specification = paid
             .And(priority.Or(manual))
-            .AndNot(suspended)
+            .And.Not(suspended)
             .Named("order.can-ship", "Can ship");
 
         var preparation = new ExpressionSpecTranslator<Order>().Prepare(specification);

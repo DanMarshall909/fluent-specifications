@@ -117,12 +117,6 @@ public sealed class UnsortedSearch<T> : Search<T>
     public SearchRuleConnector<T> Or =>
         right => Search.Matching(Specification.Or(right));
 
-    public SearchRuleConnector<T> AndNot =>
-        right => Search.Matching(Specification.AndNot(right));
-
-    public SearchRuleConnector<T> OrNot =>
-        right => Search.Matching(Specification.OrNot(right));
-
     public UnsortedSearch<T> Not => Search.Matching(Specification.Not);
 
     public PrimarySortStart<T> Sorted => new(this);
@@ -356,4 +350,19 @@ public sealed class Page<T>
     public int TotalResults { get; }
 
     public int TotalPages { get; }
+}
+
+/// <summary>Negation for a search connector, so that a chain reads <c>a.And.Not.b</c>.</summary>
+public static class SearchRuleConnectorExtensions
+{
+    extension<T>(SearchRuleConnector<T> connector)
+    {
+        /// <summary>Negates the rule that follows before the connector composes it.</summary>
+        public SearchRuleConnector<T> Not => right =>
+        {
+            ArgumentNullException.ThrowIfNull(right);
+
+            return connector(right.Negated);
+        };
+    }
 }

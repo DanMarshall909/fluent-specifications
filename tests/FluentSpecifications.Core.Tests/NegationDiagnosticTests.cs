@@ -30,7 +30,7 @@ public sealed class NegationDiagnosticTests
     [Fact]
     public void Failed_negation_identifies_the_negated_rule_as_its_cause()
     {
-        var rule = Paid.AndNot(Archived);
+        var rule = Paid.And.Not(Archived);
 
         var result = rule.Check(new Order(Paid: true, Archived: true));
 
@@ -97,7 +97,7 @@ public sealed class NegationDiagnosticTests
     public void Or_not_keeps_the_negated_rule_inside_its_alternative()
     {
         var alternatives = Assert.Single(
-            Paid.OrNot(Archived).Check(new Order(Archived: true)).Failures);
+            Paid.Or.Not(Archived).Check(new Order(Archived: true)).Failures);
 
         Assert.Equal(RuleFailureKind.Alternatives, alternatives.Kind);
         var negation = alternatives.Causes[1];
@@ -108,8 +108,8 @@ public sealed class NegationDiagnosticTests
     [Fact]
     public void A_double_negation_is_explained_by_the_ordinary_failure_of_the_rule()
     {
-        // AndNot over an already negated rule keeps both negations in the tree.
-        var rule = Flagged.AndNot(Paid.Not);
+        // And.Not over an already negated rule keeps both negations in the tree.
+        var rule = Flagged.And.Not(Paid.Not);
 
         var negation = Assert.Single(rule.Check(new Order(Flagged: true)).Failures);
 
@@ -137,7 +137,7 @@ public sealed class NegationDiagnosticTests
     public void A_negated_constant_is_identified()
     {
         var negation = Assert.Single(
-            Paid.AndNot(Spec.Always<Order>()).Check(new Order(Paid: true)).Failures);
+            Paid.And.Not(Spec.Always<Order>()).Check(new Order(Paid: true)).Failures);
 
         Assert.Equal(Spec.AlwaysRuleId, Assert.Single(negation.Causes).RuleId);
     }
@@ -159,7 +159,7 @@ public sealed class NegationDiagnosticTests
     [Fact]
     public void A_passing_negation_reports_no_failures()
     {
-        var result = Paid.AndNot(Archived).Check(new Order(Paid: true));
+        var result = Paid.And.Not(Archived).Check(new Order(Paid: true));
 
         Assert.True(result.Passed);
         Assert.Empty(result.Failures);

@@ -68,7 +68,7 @@ operators:
 
 ```csharp symbol="M:FluentSpecifications.Examples.OrderFulfilment.ShippingExamples.ReadyToShip"
 public static Spec<Order> ReadyToShip() =>
-    CanShip.And.HighPriority.AndNot.Suspended;
+    CanShip.And.HighPriority.And.Not.Suspended;
 ```
 
 Important argument-free rules can become opt-in domain properties:
@@ -98,7 +98,7 @@ structure:
 public static Spec<Order> CanShip =>
     Paid
         .And(HasDeliveryAddress)
-        .AndNot(Suspended)
+        .And.Not(Suspended)
         .Named(
             "order.can-ship",
             "Can ship",

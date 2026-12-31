@@ -63,7 +63,7 @@ boundary:
 public static Spec<Order> CanShip =>
     Paid
         .And(HasDeliveryAddress)
-        .AndNot(Suspended)
+        .And.Not(Suspended)
         .Named(
             "order.can-ship",
             "Can ship",

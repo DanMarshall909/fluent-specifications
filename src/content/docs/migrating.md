@@ -66,7 +66,7 @@ In 2.0 it names the rule:
 [Fact]
 public void Failed_negation_identifies_the_negated_rule_as_its_cause()
 {
-    var rule = Paid.AndNot(Archived);
+    var rule = Paid.And.Not(Archived);
 
     var result = rule.Check(new Order(Paid: true, Archived: true));
 

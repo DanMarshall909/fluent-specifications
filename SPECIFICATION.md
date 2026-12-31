@@ -27,7 +27,7 @@ The normal experience should look like this:
 ```csharp
 using static OrderRules;
 
-var ready = CanShip.And.HighPriority.AndNot.Suspended;
+var ready = CanShip.And.HighPriority.And.Not.Suspended;
 var exceptional = CanShip.And(HighPriority.Or.ManualOverride);
 var valuable = CanShip.And.WorthAtLeast(100m);
 
@@ -126,7 +126,7 @@ no earlier release.
 - **Leaf**: a rule defined directly by a typed predicate.
 - **Named rule**: a leaf or composed rule with a stable ID, display name, and
   optional failure metadata.
-- **Connector**: the value returned by `.And`, `.Or`, `.AndNot`, or `.OrNot`.
+- **Connector**: the value returned by `.And`, `.Or`, `.And.Not`, or `.Or.Not`.
 - **Catalog**: a static partial class containing the named rules for a domain
   type.
 - **Candidate**: the object against which a rule is evaluated.
@@ -179,7 +179,7 @@ public static partial class OrderRules
     public static Spec<Order> CanShip =>
         Paid
             .And(HasDeliveryAddress)
-            .AndNot(Cancelled)
+            .And.Not(Cancelled)
             .Named(
                 id: "order.can-ship",
                 name: "Can ship",
@@ -269,7 +269,7 @@ Given the catalog above, the generated surface enables:
 
 ```csharp
 Paid.And.HasDeliveryAddress
-Paid.AndNot.Cancelled
+Paid.And.Not.Cancelled
 Paid.Or.ManualOverride
 Paid.And.WorthAtLeast(100m)
 ```
@@ -345,8 +345,6 @@ public sealed class Spec<T>
 {
     public SpecConnector<T> And { get; }
     public SpecConnector<T> Or { get; }
-    public SpecConnector<T> AndNot { get; }
-    public SpecConnector<T> OrNot { get; }
     public Spec<T> Not { get; }
 
     public bool Matches(T candidate);
@@ -363,6 +361,14 @@ public sealed class Spec<T>
 }
 
 public delegate Spec<T> SpecConnector<T>(Spec<T> right);
+
+public static class SpecConnectorExtensions
+{
+    extension<T>(SpecConnector<T> connector)
+    {
+        public SpecConnector<T> Not { get; }
+    }
+}
 
 public static class Spec
 {
@@ -408,9 +414,9 @@ catalog name:
 
 ```csharp
 CanShip.And.HighPriority
-CanShip.AndNot.Suspended
+CanShip.And.Not.Suspended
 CanShip.Or.ManualOverride
-CanShip.OrNot.International
+CanShip.Or.Not.International
 ```
 
 ### 8.2 Parameterized rule
@@ -440,11 +446,11 @@ Negation is expressed with words:
 
 ```csharp
 Suspended.Not
-CanShip.AndNot.Suspended
+CanShip.And.Not.Suspended
 CanShip.And(Suspended.Or.Fraudulent).Not
 ```
 
-`a.AndNot.b` is exactly `a.And(b.Not)`. `a.OrNot.b` is exactly
+`a.And.Not.b` is exactly `a.And(b.Not)`. `a.Or.Not.b` is exactly
 `a.Or(b.Not)`.
 
 ## 9. Rule tree
@@ -462,7 +468,7 @@ Or
 Not
 ```
 
-`AndNot`, `OrNot`, `AllOf`, and `AnyOf` are construction conveniences and MUST
+`And.Not`, `Or.Not`, `AllOf`, and `AnyOf` are construction conveniences and MUST
 normalize to the node kinds above.
 
 A diagnostic MUST report a chain of `Or` nodes as one group of alternatives.
@@ -496,8 +502,8 @@ For ordinary pass/fail outcomes, composition follows Boolean algebra:
 | `a.And.b` | passes only when both pass |
 | `a.Or.b` | passes when either passes |
 | `a.Not` | passes exactly when `a` fails |
-| `a.AndNot.b` | passes when `a` passes and `b` fails |
-| `a.OrNot.b` | passes when `a` passes or `b` fails |
+| `a.And.Not.b` | passes when `a` passes and `b` fails |
+| `a.Or.Not.b` | passes when `a` passes or `b` fails |
 
 The constants and empty aggregates MUST have these meanings:
 
@@ -1177,7 +1183,7 @@ The core test suite MUST cover:
 The generator test suite MUST compile and exercise:
 
 ```csharp
-CanShip.And.HighPriority.AndNot.Suspended
+CanShip.And.HighPriority.And.Not.Suspended
 CanShip.And.WorthAtLeast(100m)
 CanShip.And(HighPriority.Or.ManualOverride)
 order.CanShip

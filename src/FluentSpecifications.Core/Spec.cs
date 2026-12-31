@@ -18,11 +18,11 @@ public sealed class Spec<T>
 
     public SpecConnector<T> Or => right => Compose(right, static (left, value) => new OrNode<T>(left, value));
 
-    public SpecConnector<T> AndNot => right =>
-        Compose(right, static (left, value) => new AndNode<T>(left, new NotNode<T>(value)));
-
-    public SpecConnector<T> OrNot => right =>
-        Compose(right, static (left, value) => new OrNode<T>(left, new NotNode<T>(value)));
+    /// <summary>
+    /// This rule wrapped in a negation, without the simplification that <see cref="Not"/>
+    /// applies, so that a connector's negation always appears in the rule tree.
+    /// </summary>
+    internal Spec<T> Negated => new(new NotNode<T>(_node));
 
     public Spec<T> Not => _node switch
     {
@@ -558,4 +558,19 @@ internal static class SpecRenderer
         NotNode<T> => 3,
         _ => 4
     };
+}
+
+/// <summary>Negation for a connector, so that a chain reads <c>a.And.Not.b</c>.</summary>
+public static class SpecConnectorExtensions
+{
+    extension<T>(SpecConnector<T> connector)
+    {
+        /// <summary>Negates the rule that follows before the connector composes it.</summary>
+        public SpecConnector<T> Not => right =>
+        {
+            ArgumentNullException.ThrowIfNull(right);
+
+            return connector(right.Negated);
+        };
+    }
 }

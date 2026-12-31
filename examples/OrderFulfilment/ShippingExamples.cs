@@ -6,7 +6,7 @@ namespace FluentSpecifications.Examples.OrderFulfilment;
 public static class ShippingExamples
 {
     public static Spec<Order> ReadyToShip() =>
-        CanShip.And.HighPriority.AndNot.Suspended;
+        CanShip.And.HighPriority.And.Not.Suspended;
 
     public static Spec<Order> PriorityOrManuallyApproved() =>
         CanShip.And(HighPriority.Or.ManualOverride);

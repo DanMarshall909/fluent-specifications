@@ -13,19 +13,7 @@
       "name": "name"
     },
     {
-      "offset": 163,
-      "name": "right"
-    },
-    {
-      "offset": 202,
-      "name": "candidate"
-    },
-    {
-      "offset": 271,
-      "name": "value"
-    },
-    {
-      "offset": 396,
+      "offset": 397,
       "name": "value"
     }
   ],
@@ -157,16 +145,7 @@
       "name": "candidate"
     }
   ],
-  "M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause": [
-    {
-      "offset": 107,
-      "name": "right"
-    },
-    {
-      "offset": 147,
-      "name": "candidate"
-    }
-  ],
+  "M:FluentSpecifications.Core.Tests.NegationDiagnosticTests.Failed_negation_identifies_the_negated_rule_as_its_cause": [],
   "M:FluentSpecifications.Docs.Tests.SymbolSnippetTests.Extractor_uses_roslyn_documentation_ids_and_disambiguates_overloads": [
     {
       "offset": 562,
@@ -608,19 +587,15 @@
       "name": "right"
     },
     {
-      "offset": 104,
-      "name": "right"
-    },
-    {
-      "offset": 143,
+      "offset": 144,
       "name": "id"
     },
     {
-      "offset": 173,
+      "offset": 174,
       "name": "name"
     },
     {
-      "offset": 197,
+      "offset": 198,
       "name": "failure"
     }
   ],
